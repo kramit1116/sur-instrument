@@ -34,7 +34,8 @@ export async function openCamera(): Promise<Watch> {
   small.width = W;
   small.height = H;
   const g = small.getContext('2d', { willReadFrequently: true })!;
-  let face: FaceLandmarker | null = null, running = false, at = 0, before: Float32Array | null = null;
+  // Each putting away is counted, so that a model that arrives after one is not kept running.
+  let face: FaceLandmarker | null = null, dropped = 0, running = false, at = 0, before: Float32Array | null = null;
   const names: string[] = [];
 
   function moment(): Moment {
@@ -72,13 +73,16 @@ export async function openCamera(): Promise<Watch> {
     names,
     async loadFace() {
       if (face) return true;
+      const asked = dropped;
       try {
         const vision = await import('@mediapipe/tasks-vision');
         const files = await vision.FilesetResolver.forVisionTasks(wasmAt());
-        face = await vision.FaceLandmarker.createFromOptions(files, {
+        const made = await vision.FaceLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: new URL('models/face_landmarker.task', document.baseURI).href, delegate: 'CPU' },
           runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
         });
+        if (asked !== dropped || face) made.close();
+        else face = made;
         return true;
       } catch (e) {
         console.warn('the face model did not start', e);
@@ -86,6 +90,7 @@ export async function openCamera(): Promise<Watch> {
       }
     },
     dropFace() {
+      dropped++;
       face?.close();
       face = null;
     },
@@ -106,6 +111,7 @@ export async function openCamera(): Promise<Watch> {
     stop() {
       running = false;
       stream.getTracks().forEach((t) => t.stop());
+      dropped++;
       face?.close();
       face = null;
     },

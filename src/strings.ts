@@ -98,6 +98,7 @@ export const STRINGS = {
   remove: { hi: 'मिटाइए', en: 'Delete' },
   sure: { hi: 'हाँ, मिटा दीजिए', en: 'Yes, delete it' },
   kept: { hi: 'रखे हुए कपड़े', en: 'Kept cloths' },
+  keepIt: { hi: 'इसे रख लीजिए', en: 'Keep it' },
   keptHere: { hi: 'इसी फ़ोन में रखा गया है।', en: 'It is kept on this phone.' },
   notKept: { hi: 'फ़ोन में जगह नहीं बची। चित्र या आवाज़ अभी रख लीजिए।', en: 'There is no room left on the phone. Save the picture or the sound now.' },
   nothing: { hi: 'अभी कुछ नहीं बुना गया।', en: 'Nothing was woven yet.' },

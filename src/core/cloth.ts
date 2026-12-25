@@ -77,4 +77,10 @@ export function trimmed(p: Piece): Piece {
   return { ...p, events: p.events.map((e) => ({ ...e, t: +(e.t - from + 0.5).toFixed(3) })) };
 }
 
+/** What was woven when a page was lost, and is this small, may be a stray touch: it is offered, not put among the kept. */
+export const slight = (p: Piece) => p.events.filter((e) => e.kind === 'lift').length < 3;
+
+/** The kept cloths with this one first, in place of an earlier state of the same weaving. None is ever dropped. */
+export const among = (kept: Piece[], p: Piece) => [p, ...kept.filter((k) => k.made !== p.made)];
+
 export const lasts = (p: Piece) => (p.events.length ? p.events[p.events.length - 1].t : 0);

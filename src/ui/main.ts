@@ -2,7 +2,7 @@
 import '@fontsource/mukta/500.css';
 import '@fontsource/mukta/600.css';
 import './style.css';
-import { lasts, readPiece, trimmed, weave, type Event, type Piece } from '../core/cloth';
+import { among, lasts, readPiece, slight, trimmed, weave, type Event, type Piece } from '../core/cloth';
 import { Line } from '../core/line';
 import { understand, type Frame, type Sense } from '../core/sense';
 import { openBreath, openCamera, type Moment, type Watch } from '../see/watch';
@@ -23,13 +23,14 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(`tana:${k}`, v); return true; } catch { return false; } },
 };
 const kept = (): Piece[] => { try { return (JSON.parse(store.get('kept') ?? '[]') as unknown[]).map(readPiece).filter((p): p is Piece => !!p); } catch { return []; } };
-/** Puts a cloth first among the kept ones, in place of an earlier state of the same weaving. */
-const put = (p: Piece) => store.set('kept', JSON.stringify([p, ...kept().filter((k) => k.made !== p.made)].slice(0, 40)));
+const put = (p: Piece) => store.set('kept', JSON.stringify(among(kept(), p)));
+const isKept = (p: Piece) => kept().some((k) => k.made === p.made);
 
-// A weaving that was never finished, because the phone rang or died or the page was put away, is kept now.
+// A weaving that was never finished, because the phone rang or died or the page was put away, is kept now. One of a
+// note or two is only offered, and stays written down until something new is woven.
 let left: Piece | null = null;
 try { left = readPiece(JSON.parse(store.get('now') || 'null')); } catch { /* half written: nothing to keep */ }
-if (left && put(left)) store.set('now', '');
+if (left && !slight(left) && put(left)) store.set('now', '');
 
 let lang: Lang = store.get('lang') === 'en' ? 'en' : 'hi';
 let pitch: Pitch = (store.get('pitch') as Pitch) in SA ? (store.get('pitch') as Pitch) : 'middle';
@@ -107,7 +108,9 @@ function record(event: Event) {
 const soFar = (): Piece => trimmed({ v: 1, raga: current.id, sa: SA[pitch], made, events });
 /** Written down as it grows, not only when "Finished" is pressed. */
 function keepNow() {
-  if (live && events.length) store.set('now', JSON.stringify(soFar()));
+  // Only while it is on the loom: hearing a finished cloth again must not write it down anew.
+  const onLoom = screen === 'play' || screen === 'learn' || screen === 'choose' || screen === 'together';
+  if (live && onLoom && events.length) store.set('now', JSON.stringify(soFar()));
 }
 
 /** Tell each player how things stand. Called at once on a press, and again with every picture. */
@@ -148,8 +151,19 @@ type Phase = 'ask' | 'loading' | 'still' | 'move' | 'unclear' | 'refused';
 let watch: Watch | null = null, phase: Phase = 'ask', wanted: Watch['kind'] = 'camera', learner: 0 | 1 = 0;
 let stir = 0, seeing: 'face' | 'noFace' | 'dark' | null = null;
 let still: Frame[] = [], moved: Frame[] = [], lesson = 0, lastFaceX = 0.5;
-/** What the first player was watched by before "Learn again", until something new is learnt. */
-let previous: { sense: Sense; kind: Watch['kind'] } | null = null;
+/** Who played, and what was watched for them, before "Learn again": until something new is learnt. */
+type Before = { together: boolean; kind: Watch['kind'] | undefined; senses: Pick<Part, 'sense' | 'side'>[] };
+let previous: Before | null = null;
+const loomNow = (): Before => ({
+  together,
+  kind: parts.some((p) => p.sense?.kind === 'breath') ? 'breath' : parts.some((p) => p.sense) ? 'camera' : undefined,
+  senses: parts.map(({ sense, side }) => ({ sense, side })),
+});
+
+/** The face model is put away when nobody is watched by their face. */
+function spareFace() {
+  if (!parts.some((p) => p.sense?.kind === 'face')) watch?.dropFace();
+}
 /** The face model is slow here, and there was nothing quicker to watch. */
 let slowFace = false;
 
@@ -239,17 +253,37 @@ async function reopen(kind: Watch['kind']) {
   }
 }
 
+/** Everybody back at the loom as they were, the camera or microphone opened again if it was put away. */
+function restore(was: Before) {
+  const same = !!was.kind && watch?.kind === was.kind;
+  if (same) lesson++;
+  else unwatch();
+  together = was.together;
+  was.senses.forEach((s, i) => Object.assign(parts[i], s));
+  if (same) {
+    void watch!.pair(parts.filter((p) => p.sense?.kind === 'face' && p.side !== null).length > 1);
+    spareFace();
+  } else if (was.kind) void reopen(was.kind);
+}
+
 /** "Back" from the learning: to the loom if anything was woven or learnt, with what was learnt before. */
 function back() {
   if (learner) return leave();
   if (!previous && !events.length) return go('first');
   const was = previous;
   previous = null;
-  lesson++;
-  if (was && watch?.kind === was.kind) parts[0].sense = was.sense;
+  if (was) restore(was);
+  else unwatch();
+  go('play');
+}
+
+/** A key or a touch instead of being watched. Two who were playing go on as two. */
+function byHand() {
+  if (learner) lesson++;
   else {
     unwatch();
-    if (was) { parts[0].sense = was.sense; void reopen(was.kind); }
+    together = previous?.together ?? false;
+    previous = null;
   }
   go('play');
 }
@@ -262,7 +296,7 @@ async function learnWith(kind: Watch['kind'], who: 0 | 1 = 0) {
   // A new weaving puts away what was watched before, so it comes first.
   if (!live) begin(false);
   // Learning the first again keeps what was learnt until there is something new; a second person joins what is there.
-  previous = who === 0 && parts[0].sense ? { sense: parts[0].sense, kind: parts[0].sense.kind === 'breath' ? 'breath' : 'camera' } : null;
+  previous = who === 0 && (parts[0].sense || together) ? loomNow() : null;
   const reuse = who === 0 && watch?.kind === kind;
   if (reuse) {
     together = false;
@@ -328,7 +362,7 @@ async function measure(mine: number) {
   previous = null;
   parts[learner].sense = sense;
   slowFace = slow && sense.kind === 'face';
-  if (!parts.some((p) => p.sense?.kind === 'face')) watch?.dropFace();
+  spareFace();
   lastPress = performance.now();
   go('play');
 }
@@ -362,6 +396,7 @@ function begin(play = true) {
   made = new Date().toISOString();
   left = null;
   off = null;
+  previous = null;
   slowFace = false;
   parts = [part(), part()];
   together = false;
@@ -379,9 +414,10 @@ function restring() {
   live = openSound(current.id, SA[pitch]);
   zero = live.ctx.currentTime - at;
   newPlayers();
-  // The microphone was listening on the old sound, which is gone. What was learnt still holds.
-  if (watch?.kind === 'breath') {
-    watch.stop();
+  // The microphone was listening on the old sound, which is gone. What was learnt still holds. It may still be
+  // opening for the sound before this one: go by what was learnt, and the last opening takes the newest sound.
+  if (parts.some((p) => p.sense?.kind === 'breath')) {
+    watch?.stop();
     watch = null;
     void reopen('breath');
   }
@@ -392,17 +428,18 @@ function restring() {
 let piece: Piece | null = null;
 let keptOk = true;
 /** The loom as it was left, so that "Finished" can be taken back. */
-let off: { kind: Watch['kind'] | undefined; senses: Pick<Part, 'sense' | 'side'>[] } | null = null;
+let off: Before | null = null;
 
 function finish() {
   releaseAll();
-  off = { kind: watch?.kind, senses: parts.map(({ sense, side }) => ({ sense, side })) };
+  off = loomNow();
   unwatch();
   hush();
   if (!events.length) { piece = null; go('finished'); return; }
   piece = soFar();
   keptOk = put(piece);
-  store.set('now', '');
+  // With no room among the kept, it stays where it was written as it grew.
+  if (keptOk) store.set('now', '');
   go('finished');
 }
 
@@ -412,10 +449,9 @@ function playOn() {
   live = openSound(current.id, SA[pitch]);
   zero = live.ctx.currentTime - (events.length ? events[events.length - 1].t + 0.5 : 0);
   newPlayers();
-  was.senses.forEach((s, i) => Object.assign(parts[i], s));
   lastPress = performance.now();
+  restore(was);
   go('play');
-  if (was.kind && parts.some((p) => p.sense)) void reopen(was.kind);
 }
 
 const day = (p: Piece) => new Date(p.made).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -518,14 +554,14 @@ const screens: Record<Screen, () => Node[]> = {
       h('div', { className: 'spacer' }),
       h('div', { className: 'bar' },
         phase === 'unclear' ? first(button(S.look[lang], () => void measure(++lesson))) : null,
-        (failed ? first : <T>(x: T) => x)(button(S.useKey[lang], () => { if (learner) { lesson++; go('play'); } else { unwatch(); go('play'); } })),
+        (failed ? first : <T>(x: T) => x)(button(S.useKey[lang], byHand)),
         button(S.back[lang], back)),
     ];
   },
   play: () => {
     const bar = h('div', { className: 'bar' },
       together ? button(S.alone[lang], leave) : button(S.together[lang], () => { releaseAll(); go('together'); }),
-      button(S.learnAgain[lang], () => void learnWith(watch?.kind ?? 'camera')),
+      button(S.learnAgain[lang], () => void learnWith(parts[0].sense?.kind === 'breath' ? 'breath' : (watch?.kind ?? 'camera'))),
       button(`${S.choose[lang]}: ${current[lang]}`, () => { releaseAll(); go('choose'); }),
       button(soundOnly ? S.showPicture[lang] : S.picture[lang], () => { soundOnly = !soundOnly; render(); }),
       // Last, so that one switch comes to it last.
@@ -576,6 +612,8 @@ const screens: Record<Screen, () => Node[]> = {
     const remove = button(S.remove[lang], (b) => {
       if (!sure) { sure = true; b.textContent = S.sure[lang]; return; }
       store.set('kept', JSON.stringify(kept().filter((k) => k.made !== p.made)));
+      // Gone from everywhere: not offered again, and not brought back at the next start.
+      if (left?.made === p.made) { left = null; store.set('now', ''); }
       piece = null;
       go(kept().length ? 'kept' : 'first');
     });
@@ -591,8 +629,10 @@ const screens: Record<Screen, () => Node[]> = {
           b.textContent = S.making[lang];
           try { download(await pieceToWav(p), fileName(p, 'wav')); } finally { b.disabled = false; b.textContent = S.saveSound[lang]; }
         }),
+        // A stray note or two left on a lost page is not among the kept until somebody asks.
+        keptOk && !isKept(p) ? button(S.keepIt[lang], () => { keptOk = put(p); if (keptOk && left?.made === p.made) store.set('now', ''); render(); }) : null,
         again, remove, home),
-      h('p', { className: 'about', role: 'status' }, keptOk ? S.keptHere[lang] : S.notKept[lang]))];
+      h('p', { className: 'about', role: 'status' }, !keptOk ? S.notKept[lang] : isKept(p) ? S.keptHere[lang] : ''))];
   },
   helper: () => [
     h('div', { className: 'sheet' },

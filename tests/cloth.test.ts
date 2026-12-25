@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEAST, PLAIN, readPiece, trimmed, weave, type Event, type Piece } from '../src/core/cloth';
+import { LEAST, PLAIN, among, readPiece, slight, trimmed, weave, type Event, type Piece } from '../src/core/cloth';
 
 const e = (t: number, kind: Event['kind'], note = 'S', who = 0): Event => ({ t, who, kind, note, level: 0.7 });
 
@@ -24,6 +24,16 @@ describe('the cloth', () => {
   it('lays two players side by side in the same time', () => {
     const { figures } = weave([e(0, 'lift', 'S', 0), e(0.5, 'lift', 'P', 1), e(2, 'end', 'S', 0), e(2.5, 'end', 'P', 1)]);
     expect(figures[1].parts[0].from - figures[0].parts[0].from).toBeCloseTo(0.5, 5);
+  });
+  it('never drops one to make room, and does not keep a stray note by itself', () => {
+    const made = (n: number, lifts = 3): Piece => ({ v: 1, raga: 'yaman', sa: 207.65, made: `cloth ${n}`, events: Array.from({ length: lifts }, (_, i) => e(i, 'lift')) });
+    let kept: Piece[] = [];
+    for (let n = 0; n < 60; n++) kept = among(kept, made(n));
+    expect(kept).toHaveLength(60);
+    expect(kept[59].made).toBe('cloth 0');
+    expect(among(kept, made(7, 4))).toHaveLength(60);
+    expect(slight(made(0, 2))).toBe(true);
+    expect(slight(made(0, 3))).toBe(false);
   });
   it('is read back only if it is a piece', () => {
     const p: Piece = { v: 1, raga: 'yaman', sa: 207.65, made: '2026-12-25T10:00:00Z', events: [e(3, 'lift'), e(4, 'end')] };
