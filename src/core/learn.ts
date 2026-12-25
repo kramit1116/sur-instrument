@@ -26,8 +26,17 @@ export function learn(still: ArrayLike<number>[], moved: ArrayLike<number>[], fl
   return best;
 }
 
+/** An open note whose movement has not stirred for this long is not being held: rest has moved. */
+export const STILL = 9;
+
 export class Gate {
   open = false;
+  /** What is seen, a little smoothed, and where it last stirred from. */
+  private smooth = 0;
+  private anchor = 0;
+  private stood = 0;
+  /** The size this person showed at first, which tiredness may have shrunk since. */
+  private readonly far0: number;
   private readonly l: Learnt;
   private low = 0;
   private peak = 0;
@@ -37,25 +46,34 @@ export class Gate {
 
   constructor(learnt: Learnt, private readonly wait = 0.22) {
     this.l = { ...learnt };
+    this.far0 = learnt.far;
   }
 
   /** `level` is 0 to 1 of this person's own range. A null frame is nobody to see: the note closes softly. */
   feed(t: number, frame: ArrayLike<number> | null) {
-    const l = this.l, dt = this.t === null ? 0 : Math.min(0.5, t - this.t);
+    const l = this.l, dt = this.t === null ? 0 : Math.max(0, Math.min(0.5, t - this.t));
     this.t = t;
     const v = frame ? (frame[l.channel] - l.rest) * l.sign : 0, on = Math.max(2.9 * l.noise, 0.3 * l.far), off = on * 0.55;
     let began = false, ended = false;
+    this.smooth += (v - this.smooth) * Math.min(1, dt / 0.4);
     if (!this.open) {
       this.quiet += dt;
       this.recent = Math.max(v, this.recent * (1 - dt / 6));
       // Rest wanders (a head sinks, light changes): follow it slowly, only while nothing is meant.
       if (Math.abs(v) < off) l.rest += l.sign * v * Math.min(1, dt / 4);
+      // Well below rest can be no movement of theirs: it is where rest is now.
+      else if (this.smooth < -off) {
+        const step = this.smooth * Math.min(1, dt);
+        l.rest += l.sign * step;
+        this.smooth -= step;
+      }
       // Tired: what they do now has become smaller. Come down to it, never into the noise.
       if (this.quiet > 4 && this.recent > 3 * l.noise && this.recent < on) l.far = Math.max(l.far * (1 - dt / 2), this.recent);
       if (v > on) {
         this.open = began = true;
         this.peak = v;
-        this.low = this.quiet = this.recent = 0;
+        this.low = this.quiet = this.recent = this.stood = 0;
+        this.anchor = this.smooth;
       }
     } else {
       this.peak = Math.max(this.peak, v);
@@ -64,6 +82,19 @@ export class Gate {
         this.open = false;
         ended = true;
         l.far = 0.75 * l.far + 0.25 * this.peak;
+      }
+      // A head that sinks, a phone that is nudged, a lamp: the value goes up and stays, with nobody moving. Looked at
+      // by what stirs, not by how high it is, the note closes and this becomes rest.
+      if (Math.abs(this.smooth - this.anchor) > Math.max(2 * l.noise, 0.2 * this.far0)) {
+        this.anchor = this.smooth;
+        this.stood = 0;
+      } else this.stood += dt;
+      if (this.open && this.stood > STILL) {
+        this.open = false;
+        ended = true;
+        l.rest += l.sign * this.smooth;
+        this.smooth = 0;
+        l.far = this.far0;
       }
     }
     return { open: this.open, began, ended, level: Math.max(0, Math.min(1, v / (l.far || 1))) };

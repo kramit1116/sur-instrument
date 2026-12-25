@@ -1,6 +1,6 @@
 // Made-up people, 30 pictures a second, with 12 other channels moving as well.
 import { describe, expect, it } from 'vitest';
-import { Picture, learn } from '../src/core/learn';
+import { Gate, Picture, learn } from '../src/core/learn';
 import { Line } from '../src/core/line';
 import { Player, type Heard } from '../src/core/play';
 import { RAGAS, height } from '../src/core/ragas';
@@ -112,5 +112,42 @@ describe('the picture without a model', () => {
   });
   it('learns nothing from one channel of noise', () => {
     expect(learn([[1], [1.01]], [[1], [1.02]], 0.05)!.clear).toBeLessThan(1);
+  });
+});
+
+// Rest is not where it was. Nobody is moving, so no note may stay; and the next movement must still be heard.
+describe('when rest moves', () => {
+  const SHIFTS: Record<string, { by: number; over: number; noise: number }> = {
+    'a head that sinks quickly': { by: 0.4, over: 0.5, noise: 0.02 },
+    'a head that sinks over half a minute': { by: 0.4, over: 30, noise: 0.02 },
+    'a phone that is nudged': { by: 0.2, over: 0.2, noise: 0.02 },
+    'a lamp switched on': { by: 1.6, over: 0.1, noise: 0.02 },
+    'a shift the other way': { by: -0.5, over: 0.5, noise: 0.02 },
+    'a small range shifted': { by: 0.05, over: 0.5, noise: 0.004 },
+  };
+  const play = (noise: number, far: number, value: (t: number) => number, seconds: number) => {
+    const r = seeded(11), gate = new Gate({ channel: 0, sign: 1, rest: 0, noise, far, clear: far / noise });
+    const notes: [number, number][] = [];
+    for (let i = 0; i < seconds * FPS; i++) {
+      const t = i / FPS, m = gate.feed(t, [value(t) + noise * 0.5 * bell(r)]);
+      if (m.began) notes.push([t, seconds]);
+      if (m.ended) notes[notes.length - 1]![1] = t;
+    }
+    return notes;
+  };
+  const lift = (t: number, at: number, long = 1) => (t > at && t < at + long ? 1 : 0);
+
+  it.each(Object.entries(SHIFTS))('%s', (_, s) => {
+    const far = s.noise < 0.01 ? 0.06 : 1;
+    const shift = (t: number) => s.by * Math.min(1, Math.max(0, (t - 5) / s.over));
+    const notes = play(s.noise, far, (t) => shift(t) + far * (lift(t, 60) + lift(t, 66)), 120);
+    for (const [a, b] of notes) expect(b - a).toBeLessThan(15);
+    for (const at of [60, 66]) expect(notes.some(([a, b]) => a >= at - 0.05 && a < at + 0.5 && b < at + 2)).toBe(true);
+  });
+
+  it('a note held six seconds on purpose is held', () => {
+    const notes = play(0.02, 1, (t) => lift(t, 5, 6), 20);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]![1] - notes[0]![0]).toBeGreaterThan(5.9);
   });
 });

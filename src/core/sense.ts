@@ -8,7 +8,7 @@ export interface Sense { kind: 'face' | 'picture' | 'breath'; learnt: Learnt; ga
 const make = (kind: Sense['kind'], learnt: Learnt, read: Sense['read']): Sense => ({ kind, learnt, gate: new Gate(learnt), read });
 
 /** From a stretch of stillness and a stretch of moving, the clearest thing to watch; null if nothing stood out. */
-export function understand(still: Frame[], moved: Frame[]): Sense | null {
+export function understand(still: Frame[], moved: Frame[], slow = false): Sense | null {
   const found: Sense[] = [];
   const breathing = (fs: Frame[]) => fs.flatMap((f) => (f.breath === undefined ? [] : [[f.breath]]));
   const b = learn(breathing(still), breathing(moved), 0.02);
@@ -31,6 +31,11 @@ export function understand(still: Frame[], moved: Frame[]): Sense | null {
     const p = new Picture(even(sp), even(mp));
     const l = learn(odd(sp).map((f) => [p.value(f)]), odd(mp).map((f) => [p.value(f)]), 0.05);
     if (l && l.sign > 0 && l.clear >= CLEAR && l.far >= 0.45) found.push(make('picture', l, (f) => (f.picture ? [p.value(f.picture)] : null)));
+  }
+  // On a phone where the face model is slow, the plain picture is quicker by far: if it saw the movement too, use it.
+  if (slow) {
+    const picture = found.find((s) => s.kind === 'picture');
+    if (picture) return picture;
   }
   // The face, when it is clear enough, is not fooled by the light or by somebody walking behind.
   return found.find((s) => s.kind === 'face') ?? found.sort((x, y) => y.learnt.clear - x.learnt.clear)[0] ?? null;

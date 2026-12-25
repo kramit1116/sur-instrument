@@ -46,15 +46,50 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
   const until = async (label) => { for (let i = 0; i < 80; i++) { if (label.test(await focused())) return true; await page.waitForTimeout(250); } expect(false, `the switch never reached ${label}`); return false; };
   await page.keyboard.press('Space');
   for (let i = 0; i < 4; i++) { await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space'); await page.waitForTimeout(200); }
-  await page.waitForTimeout(8000);
+  // Rests of ten, twenty and sixty seconds: the next press is a note every time, and the cloth stays on the loom.
+  const lifts = () => page.evaluate(() => JSON.parse(localStorage.getItem('tana:now') || '{"events":[]}').events.filter((e) => e.kind === 'lift').length);
+  for (const rest of [5, 10, 20, 60]) {
+    await page.waitForTimeout(rest * 1000);
+    await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space'); await page.waitForTimeout(200);
+  }
+  out.oneSwitch = { notesBeforeAndAfterRests: await lifts() };
+  expect(out.oneSwitch.notesBeforeAndAfterRests === 8, `after resting, a press was not a note: ${out.oneSwitch.notesBeforeAndAfterRests} of 8`);
+  // A long hold asks for the buttons; "Finished" comes last.
+  await page.keyboard.down('Space'); await page.waitForTimeout(5500);
+  await page.screenshot({ path: 'shots/one-switch-let-go.png' });
+  await page.keyboard.up('Space');
+  if (await until(/पूरा हुआ/)) await page.keyboard.press('Space');
+  await page.waitForTimeout(400);
+  // A slip costs nothing: the first button offered is the way back to the loom.
+  if (await until(/बजाते रहिए/)) await page.keyboard.press('Space');
+  await page.waitForTimeout(400);
+  await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space'); await page.waitForTimeout(200);
+  expect((await lifts()) === 10, `"keep playing" did not go on with the same cloth: ${await lifts()} notes of 10`);
+  await page.keyboard.down('Space'); await page.waitForTimeout(5500); await page.keyboard.up('Space');
   if (await until(/पूरा हुआ/)) await page.keyboard.press('Space');
   await page.waitForTimeout(400);
   const kept = await note(page);
-  out.oneSwitch = { notes: kept?.events.filter((e) => e.kind === 'lift').length };
-  expect(out.oneSwitch.notes === 4, 'the four presses were not kept as four notes');
+  out.oneSwitch.notes = kept?.events.filter((e) => e.kind === 'lift').length;
+  out.oneSwitch.cloths = await page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept')).length);
+  expect(out.oneSwitch.notes === 11 && out.oneSwitch.cloths === 1, `one weaving was not kept as one cloth of 11 notes: ${JSON.stringify(out.oneSwitch)}`);
   if (await until(/वापस/)) await page.keyboard.press('Space');
   if (await until(/रखे हुए/)) await page.keyboard.press('Space');
   expect((await page.locator('h2').textContent()) === 'रखे हुए कपड़े', 'the switch did not open the kept cloths');
+  await context.close();
+}
+
+// Nobody presses "Finished": the page is reloaded in the middle of a note, as a phone does when it is put away.
+{
+  const { context, page } = await open(390, 844, { lang: 'en' });
+  await page.getByRole('button', { name: 'Without the camera' }).click();
+  for (let i = 0; i < 6; i++) { await page.keyboard.down('a'); await page.waitForTimeout(300); await page.keyboard.up('a'); await page.waitForTimeout(200); }
+  await page.keyboard.down('a'); await page.waitForTimeout(300);
+  await page.reload();
+  const kept = await note(page);
+  out.reloaded = { notes: kept?.events.filter((e) => e.kind === 'lift').length, ends: kept?.events.filter((e) => e.kind === 'end').length };
+  expect(out.reloaded.notes === 7 && out.reloaded.ends === 7, `a reload lost the cloth: ${JSON.stringify(out.reloaded)}`);
+  await page.getByRole('button', { name: 'Your last cloth' }).click();
+  expect((await page.locator('h2').textContent()) === 'Your cloth', 'the last cloth is not offered');
   await context.close();
 }
 

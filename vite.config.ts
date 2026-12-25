@@ -37,19 +37,25 @@ function offline(): Plugin {
       // The fonts also come as .woff for browsers that cannot run this page anyway.
       const files = ['./', 'manifest.webmanifest', 'icon.svg', ...Object.keys(bundle).filter((f) => !f.endsWith('.woff') && !f.startsWith('mediapipe/') && !f.includes('vite-browser-external'))];
       const version = createHash('sha256').update(files.join() + Object.values(bundle).map((b) => ('code' in b ? b.code : '')).join()).digest('hex').slice(0, 12);
+      // The model and its program have a store of their own, named by what is in them: an update of the page does
+      // not fetch 18 MB again.
+      const big = createHash('sha256');
+      for (const f of ['public/models/face_landmarker.task', 'node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm']) big.update(readFileSync(f));
+      const model = big.digest('hex').slice(0, 12);
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
         source: `const CACHE = 'tana-${version}';
+const MODEL = 'tana-model-${model}';
 const FILES = ${JSON.stringify(files)};
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('tana-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('tana-') && k !== CACHE && k !== MODEL).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   // The face model is large and fetched only when the camera is chosen; once fetched it is kept too.
   const big = /\\/(mediapipe|models)\\//.test(new URL(e.request.url).pathname);
   e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((hit) => hit ?? fetch(e.request).then((got) => {
-    if (big && got.ok) { const copy = got.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); }
+    if (big && got.ok) { const copy = got.clone(); e.waitUntil(caches.open(MODEL).then((c) => c.put(e.request, copy))); }
     return got;
   })));
 });

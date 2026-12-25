@@ -65,6 +65,7 @@ function camera({ face, what }) {
     const source = ctx.createBufferSource(), loud = ctx.createGain();
     source.buffer = noise;
     source.loop = true;
+    loud.gain.value = 0.002;
     source.connect(loud).connect(out);
     source.start();
     setInterval(() => loud.gain.setTargetAtTime(0.002 + 0.2 * window.act, ctx.currentTime, 0.02), 16);
@@ -157,9 +158,9 @@ async function lift(page, how, times) {
     await page.waitForTimeout(700);
   }
 }
-async function lesson(page, act, asks) {
+async function lesson(page, act, asks, then = 'do something') {
   expect(await until(page, asks), `never said: ${asks} (${await line(page)})`);
-  expect(await until(page, 'do something', 20_000), `never asked to move (${await line(page)})`);
+  expect(await until(page, then, 20_000), `never asked to move (${await line(page)})`);
   await page.waitForTimeout(500);
   await lift(page, act, 3);
   await page.getByRole('button', { name: 'Finished' }).waitFor({ timeout: 15_000 }).catch(async () => problems.push(`nothing learnt: ${await line(page)}`));
@@ -203,6 +204,51 @@ const counted = (page) => page.evaluate(() => {
   const [first, second] = await counted(page);
   out.faceAndKey = { firstMoved: 3, firstNotes: first, secondPressed: 4, secondNotes: second };
   expect(first === 3 && second === 4, `face and key: ${first} and ${second} notes for 3 and 4`);
+  await context.close();
+}
+// "Learn again" and then "Back": the cloth stays on the loom, and what was learnt before still plays.
+{
+  const { context, page } = await open('face');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await lesson(page, 'act', 'Rest a moment');
+  out.saysWhat = await page.locator('#how').textContent();
+  expect(/plays/.test(out.saysWhat), `what was learnt is not said: ${out.saysWhat}`);
+  await lift(page, 'act', 3);
+  await page.getByRole('button', { name: 'Learn again' }).click();
+  expect(await until(page, 'Rest a moment'), 'learn again does not ask to rest');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.waitForTimeout(800);
+  await lift(page, 'act', 3);
+  // Finished, and taken back: the face plays on without being learnt again.
+  await page.getByRole('button', { name: 'Finished' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await page.waitForTimeout(4000);
+  await lift(page, 'act', 2);
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const [first] = await counted(page);
+  out.backAndOn = { moved: 8, notes: first };
+  expect(first === 8, `back from learning, and on after finishing: ${first} notes for 8 movements`);
+  await context.close();
+}
+// Breath, and then another raga and another height: the breath still plays.
+{
+  const { context, page } = await open('hand');
+  await page.getByRole('button', { name: 'With breath' }).click();
+  await lesson(page, 'act', 'Rest a moment', 'blow gently');
+  await lift(page, 'act', 2);
+  await page.getByRole('button', { name: /^Raga/ }).click();
+  await page.locator('.choices button[aria-pressed="false"]').first().click();
+  await page.waitForTimeout(1500);
+  await lift(page, 'act', 3);
+  await page.getByRole('button', { name: /^Raga/ }).click();
+  await page.getByRole('button', { name: 'Low' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.waitForTimeout(1500);
+  await lift(page, 'act', 2);
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const [first] = await counted(page);
+  out.breathAfterRaga = { moved: 7, notes: first };
+  expect(first === 7, `breath after a new raga: ${first} notes for 7`);
   await context.close();
 }
 // Nobody moves: it blames nobody and offers to look again or a key.

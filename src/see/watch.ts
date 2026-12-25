@@ -8,8 +8,12 @@ export interface Seen { x: number; size: number; values: number[] }
 export interface Moment extends Frame { dark?: boolean; stir: number; faces?: Seen[] }
 export interface Watch {
   kind: 'camera' | 'breath';
-  /** Fetch and start the face model. False if it could not be: the picture alone is watched then. */
+  /** Fetch and start the face model, once. False if it could not be: the picture alone is watched then. */
   loadFace(): Promise<boolean>;
+  /** Stop the face model, when what is watched does not need it. */
+  dropFace(): void;
+  /** What each number of a face stands for, in order. */
+  names: string[];
   /** Look for two faces, or for one, which costs less. */
   pair(on: boolean): Promise<void>;
   start(each: (m: Moment) => void): void;
@@ -31,6 +35,7 @@ export async function openCamera(): Promise<Watch> {
   small.height = H;
   const g = small.getContext('2d', { willReadFrequently: true })!;
   let face: FaceLandmarker | null = null, running = false, at = 0, before: Float32Array | null = null;
+  const names: string[] = [];
 
   function moment(): Moment {
     g.drawImage(video, 0, 0, W, H);
@@ -51,7 +56,8 @@ export async function openCamera(): Promise<Watch> {
         const turn = found.facialTransformationMatrixes?.[i]?.data, points = found.faceLandmarks?.[i];
         if (!turn || !points?.length) return [];
         // Blinks and glances come by themselves, so they are not listened to.
-        const moves = one.categories.filter((s) => !/^(_neutral|eyeBlink|eyeLook)/.test(s.categoryName)).map((s) => s.score);
+        const kept = one.categories.filter((s) => !/^(_neutral|eyeBlink|eyeLook)/.test(s.categoryName)), moves = kept.map((s) => s.score);
+        if (!names.length) names.push(...kept.map((s) => s.categoryName), 'head', 'head', 'head');
         const xs = points.map((p) => p.x), size = Math.max(...xs) - Math.min(...xs);
         // How the head is turned, nodded and tilted, in radians.
         return [{ x: xs.reduce((a, b) => a + b) / xs.length, size, values: [...moves, Math.atan2(turn[8], turn[10]), Math.atan2(turn[9], turn[10]), Math.atan2(turn[1], turn[0])] }];
@@ -63,7 +69,9 @@ export async function openCamera(): Promise<Watch> {
 
   return {
     kind: 'camera',
+    names,
     async loadFace() {
+      if (face) return true;
       try {
         const vision = await import('@mediapipe/tasks-vision');
         const files = await vision.FilesetResolver.forVisionTasks(wasmAt());
@@ -76,6 +84,10 @@ export async function openCamera(): Promise<Watch> {
         console.warn('the face model did not start', e);
         return false;
       }
+    },
+    dropFace() {
+      face?.close();
+      face = null;
     },
     async pair(on) {
       await face?.setOptions({ numFaces: on ? 2 : 1 });
@@ -109,10 +121,13 @@ export async function openBreath(ctx: AudioContext): Promise<Watch> {
   const source = ctx.createMediaStreamSource(stream);
   source.connect(ear);
   const bins = new Float32Array(ear.frequencyBinCount), from = Math.ceil((2000 / ctx.sampleRate) * ear.fftSize);
-  let timer = 0;
+  // A microphone may click as it opens, and that is nobody's breath.
+  let timer = 0, settling = 10;
   return {
     kind: 'breath',
+    names: [],
     loadFace: () => Promise.resolve(false),
+    dropFace: () => {},
     pair: () => Promise.resolve(),
     start(each) {
       timer = window.setInterval(() => {
@@ -121,7 +136,8 @@ export async function openBreath(ctx: AudioContext): Promise<Watch> {
         let power = 0;
         for (let i = from; i < bins.length; i++) power += 10 ** (Math.max(-100, bins[i]) / 10);
         const breath = Math.max(0, Math.min(1, (10 * Math.log10(power + 1e-12) + 90) / 70));
-        each({ breath, stir: breath });
+        if (settling > 0) settling--;
+        else each({ breath, stir: breath });
       }, 33);
     },
     stop() {
