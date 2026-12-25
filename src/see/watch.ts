@@ -1,6 +1,7 @@
 // The camera and the microphone as senses. Nothing seen or heard here is kept or sent anywhere: each moment is
 // turned into a few numbers and thrown away.
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
+import { BLOCK, HIGH, WIDE, shrink } from '../core/learn';
 import type { Frame } from '../core/sense';
 
 /** `faces` are those in view from left to right, each with where it is (0 to 1) and how large; `face` is the largest. */
@@ -20,7 +21,7 @@ export interface Watch {
   stop(): void;
 }
 
-const W = 64, H = 48;
+const W = WIDE * BLOCK, H = HIGH * BLOCK;
 const wasmAt = () => (import.meta.env.DEV ? '/node_modules/@mediapipe/tasks-vision/wasm' : new URL('mediapipe', document.baseURI).href);
 
 export async function openCamera(): Promise<Watch> {
@@ -40,10 +41,9 @@ export async function openCamera(): Promise<Watch> {
 
   function moment(): Moment {
     g.drawImage(video, 0, 0, W, H);
-    const d = g.getImageData(0, 0, W, H).data, picture = new Float32Array(W * H);
+    const picture = shrink(g.getImageData(0, 0, W, H).data);
     let sum = 0, stir = 0;
     for (let i = 0; i < picture.length; i++) {
-      picture[i] = 0.3 * d[4 * i] + 0.59 * d[4 * i + 1] + 0.11 * d[4 * i + 2];
       sum += picture[i];
       if (before) stir += Math.abs(picture[i] - before[i]);
     }

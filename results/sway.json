@@ -1,0 +1,516 @@
+{
+ "what": "tools/sway.mjs: the plain picture, a drawn face 120 points wide in a picture 320 wide, swaying by `sway` points; 16 starting places of the sway a line, 12 movements each. No real person.",
+ "lines": [
+  {
+   "move": "an eyebrow",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "190 of 192",
+   "fewerThan11of12": 0,
+   "worst": 11
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "188 of 192",
+   "fewerThan11of12": 0,
+   "worst": 11
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "186 of 192",
+   "fewerThan11of12": 0,
+   "worst": 11
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 3,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "187 of 192",
+   "fewerThan11of12": 1,
+   "worst": 10
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 3,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "190 of 192",
+   "fewerThan11of12": 0,
+   "worst": 11
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 3,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "179 of 192",
+   "fewerThan11of12": 3,
+   "worst": 9
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 3,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "129 of 192",
+   "fewerThan11of12": 11,
+   "worst": 4
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 3,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "149 of 192",
+   "fewerThan11of12": 10,
+   "worst": 6
+  },
+  {
+   "move": "an eyebrow",
+   "sway": 3,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "97 of 192",
+   "fewerThan11of12": 14,
+   "worst": 2
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "187 of 192",
+   "fewerThan11of12": 1,
+   "worst": 10
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "190 of 192",
+   "fewerThan11of12": 0,
+   "worst": 11
+  },
+  {
+   "move": "a fingertip",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "167 of 192",
+   "fewerThan11of12": 6,
+   "worst": 8
+  },
+  {
+   "move": "a fingertip",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "4 of 16",
+   "notes": "42 of 48",
+   "fewerThan11of12": 2,
+   "worst": 10
+  },
+  {
+   "move": "a fingertip",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "8 of 16",
+   "notes": "73 of 96",
+   "fewerThan11of12": 6,
+   "worst": 6
+  },
+  {
+   "move": "a fingertip",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "6 of 16",
+   "notes": "51 of 72",
+   "fewerThan11of12": 3,
+   "worst": 5
+  },
+  {
+   "move": "a fingertip",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "12 of 16",
+   "notes": "32 of 144",
+   "fewerThan11of12": 12,
+   "worst": 1
+  },
+  {
+   "move": "a fingertip",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "11 of 16",
+   "notes": "42 of 132",
+   "fewerThan11of12": 10,
+   "worst": 1
+  },
+  {
+   "move": "a fingertip",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "12 of 16",
+   "notes": "30 of 144",
+   "fewerThan11of12": 12,
+   "worst": 1
+  },
+  {
+   "move": "the head",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0.75,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 0.75,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 1.5,
+   "every": 3.5,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 30,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 10,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  },
+  {
+   "move": "the head",
+   "sway": 1.5,
+   "every": 7,
+   "picturesASecond": 5,
+   "learnt": "16 of 16",
+   "notes": "192 of 192",
+   "fewerThan11of12": 0,
+   "worst": 12
+  }
+ ],
+ "problems": []
+}

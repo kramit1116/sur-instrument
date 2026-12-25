@@ -136,35 +136,133 @@ export function flat(f: ArrayLike<number>): Float32Array {
   return Float32Array.from(f, (v) => (v - m) / s);
 }
 
+/** How wide and high the small picture is, in points, and how many camera points go into each, each way. */
+export const WIDE = 64, HIGH = 48, BLOCK = 4;
+
+/**
+ * The camera's picture (RGBA, `BLOCK` times as wide and high as the small one) made small and grey. Every point is
+ * counted: picking out a few, as a canvas does when it shrinks, makes edges jump at the smallest sway.
+ */
+export function shrink(rgba: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(WIDE * HIGH);
+  for (let y = 0; y < HIGH * BLOCK; y++)
+    for (let x = 0; x < WIDE * BLOCK; x++) {
+      const i = 4 * (y * WIDE * BLOCK + x);
+      out[((y / BLOCK) | 0) * WIDE + ((x / BLOCK) | 0)] += (0.3 * rgba[i] + 0.59 * rgba[i + 1] + 0.11 * rgba[i + 2]) / (BLOCK * BLOCK);
+    }
+  return out;
+}
+
+/** How far around the moving part is looked at, to see how the whole of the person has shifted. */
+const NEAR = 12, APART = 2;
+
+/** How much it takes to believe in a shift at all: with only a plain wall around, the camera's noise must not make one. */
+const STAY = 0.5;
+
 /**
  * For a hand, a foot, anything the camera sees: how far the picture has gone from "still" towards "moved". No model.
  * 0 is still and 1 is moved.
+ *
+ * Nobody sits quite still, and a head that sways by a hair changes more of the picture than an eyebrow does. With
+ * `steady`, the sway is seen in what lies around the moving part, and taken out before the moving part is read.
  */
 export class Picture {
-  private readonly a: Float32Array;
-  private readonly w: Float32Array;
-  private readonly len: number;
+  private a!: Float32Array;
+  private w!: Float32Array;
+  private len = 1;
+  /** Around the moving part: where the sway is read, with how the still picture changes sideways and upwards. */
+  private around: number[] = [];
+  private gx!: Float32Array;
+  private gy!: Float32Array;
 
-  constructor(stills: ArrayLike<number>[], moveds: ArrayLike<number>[]) {
+  constructor(stills: ArrayLike<number>[], moveds: ArrayLike<number>[], steady = false) {
+    let S = stills.map(flat), M = moveds.map(flat);
+    // A sway leaves faint changes all along every edge, so more is asked of a place before it is counted.
+    const part = steady ? 0.7 : 0.5;
+    this.weigh(S, M, part);
+    if (!steady) return;
+    const raws = S, rawm = M;
+    // First against the whole picture, so that a sway while learning is not learnt as part of the movement; then,
+    // knowing where the movement is, against what lies around it.
+    for (const whole of [true, false]) {
+      this.look(whole);
+      S = raws.map((f) => this.steadied(f));
+      M = rawm.map((f) => this.steadied(f));
+      this.weigh(S, M, part);
+    }
+    this.look(false);
+  }
+
+  private weigh(S: Float32Array[], M: Float32Array[], part: number) {
     const mean = (fs: Float32Array[]) => {
       const o = new Float32Array(fs[0].length);
       for (const f of fs) for (let i = 0; i < o.length; i++) o[i] += f[i] / fs.length;
       return o;
     };
-    const M = moveds.map(flat);
-    this.a = mean(stills.map(flat));
+    const a = mean(S);
     // "Moved" is the third of the frames furthest from still.
-    const far = M.map((f) => f.reduce((n, v, i) => n + (v - this.a[i]) ** 2, 0)), cut = quantile(far, 0.66);
+    const far = M.map((f) => f.reduce((n, v, i) => n + (v - a[i]) ** 2, 0)), cut = quantile(far, 0.66);
     const b = mean(M.filter((_, i) => far[i] >= cut));
-    const w = b.map((v, i) => v - this.a[i]);
+    const w = b.map((v, i) => v - a[i]);
     // Only the places that changed clearly; the rest of the room is left out.
     const top = quantile(w.map(Math.abs), 0.97);
-    this.w = w.map((v) => (Math.abs(v) > top * 0.5 ? v : 0));
+    this.a = a;
+    this.w = w.map((v) => (Math.abs(v) > top * part ? v : 0));
     this.len = this.w.reduce((n, v) => n + v * v, 0) || 1;
   }
 
+  private look(whole: boolean) {
+    this.around = [];
+    const n = this.a.length, high = n / WIDE;
+    if (!Number.isInteger(high)) return;
+    this.gx = new Float32Array(n);
+    this.gy = new Float32Array(n);
+    const near = new Uint8Array(n);
+    const mark = (at: number, r: number, as: number) => {
+      const x = at % WIDE, y = (at - x) / WIDE;
+      for (let j = Math.max(0, y - r); j <= Math.min(high - 1, y + r); j++)
+        for (let i = Math.max(0, x - r); i <= Math.min(WIDE - 1, x + r); i++) near[j * WIDE + i] = as;
+    };
+    if (whole) near.fill(1);
+    else {
+      this.w.forEach((v, i) => v && mark(i, NEAR, 1));
+      this.w.forEach((v, i) => v && mark(i, APART, 0));
+    }
+    for (let y = 1; y < high - 1; y++)
+      for (let x = 1; x < WIDE - 1; x++) {
+        const i = y * WIDE + x;
+        this.gx[i] = (this.a[i + 1] - this.a[i - 1]) / 2;
+        this.gy[i] = (this.a[i + WIDE] - this.a[i - WIDE]) / 2;
+        if (near[i]) this.around.push(i);
+      }
+  }
+
+  /** The picture as it would be if the person had not shifted: a small step sideways and up, and the light, undone. */
+  private steadied(x: Float32Array): Float32Array {
+    const { a, gx, gy, around } = this;
+    if (!around.length) return x;
+    let dx = 0, dy = 0, light = 0;
+    // Weighed again and again towards what most of the places agree on: a picture on the wall does not sway.
+    for (let turn = 0; turn < 4; turn++) {
+      let xx = 0, xy = 0, yy = 0, x1 = 0, y1 = 0, one = 0, xd = 0, yd = 0, d1 = 0;
+      for (const i of around) {
+        const d = x[i] - a[i], off = turn ? d - dx * gx[i] - dy * gy[i] - light : 0, k = 1 / (1 + (off / 0.15) ** 2);
+        xx += k * gx[i] * gx[i]; xy += k * gx[i] * gy[i]; yy += k * gy[i] * gy[i];
+        x1 += k * gx[i]; y1 += k * gy[i]; one += k;
+        xd += k * gx[i] * d; yd += k * gy[i] * d; d1 += k * d;
+      }
+      // Three unknowns: the light is taken out first, which leaves two.
+      const A = xx - (x1 * x1) / one + STAY, B = xy - (x1 * y1) / one, C = yy - (y1 * y1) / one + STAY;
+      const p = xd - (x1 * d1) / one, q = yd - (y1 * d1) / one, det = A * C - B * B;
+      dx = (C * p - B * q) / det;
+      dy = (A * q - B * p) / det;
+      light = (d1 - dx * x1 - dy * y1) / one;
+    }
+    return x.map((v, i) => v - dx * gx[i] - dy * gy[i] - light);
+  }
+
   value(f: ArrayLike<number>): number {
-    const x = flat(f);
+    const x = this.around.length ? this.steadied(flat(f)) : flat(f);
     let n = 0;
     for (let i = 0; i < x.length; i++) if (this.w[i]) n += (x[i] - this.a[i]) * this.w[i];
     return n / this.len;

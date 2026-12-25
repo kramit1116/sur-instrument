@@ -28,9 +28,14 @@ export function understand(still: Frame[], moved: Frame[], slow = false): Sense 
   if (sp.length > 8 && mp.length > 8) {
     // Learn the picture from every other frame and judge it on the rest, so that noise cannot pass for movement.
     const even = <T>(a: T[]) => a.filter((_, i) => i % 2 === 0), odd = <T>(a: T[]) => a.filter((_, i) => i % 2 === 1);
-    const p = new Picture(even(sp), even(mp));
-    const l = learn(odd(sp).map((f) => [p.value(f)]), odd(mp).map((f) => [p.value(f)]), 0.05);
-    if (l && l.sign > 0 && l.clear >= CLEAR && l.far >= 0.45) found.push(make('picture', l, (f) => (f.picture ? [p.value(f.picture)] : null)));
+    const seen = (steady: boolean) => {
+      const p = new Picture(even(sp), even(mp), steady);
+      const l = learn(odd(sp).map((f) => [p.value(f)]), odd(mp).map((f) => [p.value(f)]), 0.05);
+      return l && l.sign > 0 && l.clear >= CLEAR && l.far >= 0.45 ? { p, l } : null;
+    };
+    // With the sway taken out, if the movement is still there: when the movement is the whole head, it is not.
+    const raw = seen(false), steady = seen(true), best = steady && (!raw || steady.l.clear > raw.l.clear / 2) ? steady : raw;
+    if (best) found.push(make('picture', best.l, (f) => (f.picture ? [best.p.value(f.picture)] : null)));
   }
   // On a phone where the face model is slow, the plain picture is quicker by far: if it saw the movement too, use it.
   if (slow) {
