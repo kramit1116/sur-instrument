@@ -13,7 +13,7 @@ const [url, dir] = process.argv.slice(2);
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(400);
     await p.screenshot({ path: `${dir}/${name}-1-first.png` });
-    await p.click('button.main');
+    await p.getByRole('button', { name: /^(बिना कैमरे के|Without the camera)$/ }).click();
     await p.waitForTimeout(600);
     await p.screenshot({ path: `${dir}/${name}-2-play-empty.png` });
     let s = 5;

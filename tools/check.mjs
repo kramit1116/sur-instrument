@@ -18,7 +18,8 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 async function open(width, height, { lang = 'hi', large = false, reduced = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: reduced ? 'reduce' : 'no-preference', acceptDownloads: true });
+  // The accessibility checker is put into the page, which the page's own policy would refuse.
+  const context = await browser.newContext({ bypassCSP: true, viewport: { width, height }, reducedMotion: reduced ? 'reduce' : 'no-preference', acceptDownloads: true });
   await context.addInitScript((l) => { if (!localStorage.getItem('tana:lang')) localStorage.setItem('tana:lang', l); }, lang);
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
@@ -69,7 +70,7 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
     AudioParam.prototype.setTargetAtTime = function (v, t, c) { if (window.asked && v > 0.05 && v < 0.3) { window.waits.push(performance.now() - window.asked); window.asked = 0; } return real.call(this, v, t, c); };
     addEventListener('keydown', (e) => { window.asked = e.timeStamp; }, true);
   });
-  await page.click('button.main');
+  await page.getByRole('button', { name: 'Without the camera' }).click();
   await page.waitForTimeout(500);
   for (let i = 0; i < 20; i++) { await page.keyboard.down('a'); await page.waitForTimeout(120); await page.keyboard.up('a'); await page.waitForTimeout(200); }
   const m = await page.evaluate(() => ({ waits: window.waits.sort((a, b) => a - b), base: window.ctx.baseLatency, output: window.ctx.outputLatency }));
@@ -100,7 +101,7 @@ for (const lang of ['hi', 'en']) {
   };
   await fits('first');
   await accessible(page, `first ${lang}`);
-  await page.click('button.main');
+  await page.getByRole('button', { name: /^(बिना कैमरे के|Without the camera)$/ }).click();
   await page.waitForTimeout(300);
   await fits('play-empty');
   await page.keyboard.down('a'); await page.waitForTimeout(600); await page.keyboard.up('a'); await page.waitForTimeout(300);

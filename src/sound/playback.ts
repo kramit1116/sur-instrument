@@ -6,6 +6,7 @@ import type { Sound } from './sound';
 export function sing(sound: Sound, ragaId: string, e: Event, when: number) {
   const v = sound.voices[e.who];
   if (e.kind === 'end') return v.level(0, when);
+  if (e.kind === 'level') return v.level(e.level, when);
   v.note(ratio(e.note), e.kind, when, ragaId === 'bhairav' && 'rd'.includes(e.note[0]));
   if (e.kind === 'lift') v.level(e.level, when);
 }

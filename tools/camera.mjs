@@ -1,0 +1,162 @@
+// The camera ways, through the real program: a drawn face and a drawn hand are given to it as its camera.
+//   npm run build && node tools/camera.mjs
+import { createRequire } from 'node:module';
+import { execSync, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(`${execSync('npm root -g').toString().trim()}/playwright`)); }
+const PORT = 4333, URL = `http://localhost:${PORT}/`;
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise((ok, no) => { server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && ok()); server.on('exit', () => no(new Error('no preview server'))); });
+mkdirSync('shots', { recursive: true });
+const problems = [], out = {};
+const expect = (ok, what) => { if (!ok) problems.push(what); };
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const face = /window\.face=([\s\S]*?g\.restore\(\);\};)/.exec(readFileSync('tools/drawn-face.js', 'utf8'))[1];
+
+/** A camera made of a drawing. `window.act` says how far the movement is made, 0 to 1. */
+function camera({ face, what }) {
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 240;
+  const g = c.getContext('2d');
+  const draw = eval(`(${face.replace(/;$/, '')})`);
+  window.act = 0;
+  window.light = 1;
+  window.present = true;
+  let n = 0;
+  setInterval(() => {
+    n++;
+    if (what === 'hand') {
+      // No face: a room with stripes, and a hand-sized thing that rises.
+      g.fillStyle = '#6d7b72';
+      g.fillRect(0, 0, 320, 240);
+      for (let x = 0; x < 320; x += 37) { g.fillStyle = '#55524a'; g.fillRect(x, 0, 14, 240); }
+      g.fillStyle = '#c99a72';
+      g.beginPath();
+      g.ellipse(200, 170 - 40 * window.act, 30, 38, 0, 0, 7);
+      g.fill();
+    } else if (window.present) draw(window.act, 0, Math.sin(n / 17) * 1.5);
+    else { g.fillStyle = '#8a9aa0'; g.fillRect(0, 0, 320, 240); }
+    if (window.light < 1) { g.fillStyle = `rgba(0,0,0,${1 - window.light})`; g.fillRect(0, 0, 320, 240); }
+    // A camera is never quite still.
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},0.25)`; g.fillRect((n * 97 + i * 53) % 320, (n * 31 + i * 71) % 240, 2, 2); }
+  }, 33);
+  // A microphone made of hiss: louder while the movement is made.
+  const breath = () => {
+    const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource(), loud = ctx.createGain();
+    source.buffer = noise;
+    source.loop = true;
+    source.connect(loud).connect(out);
+    source.start();
+    setInterval(() => loud.gain.setTargetAtTime(0.002 + 0.2 * window.act, ctx.currentTime, 0.02), 16);
+    return out.stream;
+  };
+  navigator.mediaDevices.getUserMedia = async (wants) => (wants.audio ? breath() : c.captureStream(30));
+}
+
+async function open(what, lang = 'en') {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await context.addInitScript((l) => localStorage.setItem('tana:lang', l), lang);
+  await context.addInitScript(camera, { face, what });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
+  // The one complaint expected is the policy refusing the face library's log.
+  page.on('console', (m) => m.type() === 'error' && !/Content Security Policy|^INFO:|googleapis\.com\/v1\/log/.test(m.text()) && problems.push(`console: ${m.text().slice(0, 200)}`));
+  page.on('request', (r) => expect(r.url().startsWith(URL) || /^(blob|data):/.test(r.url()), `went elsewhere: ${r.url()}`));
+  await page.goto(URL);
+  return { context, page };
+}
+const line = (page) => page.locator('.large').textContent({ timeout: 1000 }).catch(() => null);
+
+async function until(page, text, ms = 60_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if ((await line(page))?.includes(text)) return true; await page.waitForTimeout(100); }
+  return false;
+}
+
+async function learnAndPlay(what, lang) {
+  const { context, page } = await open(what, lang);
+  const t0 = Date.now();
+  await page.getByRole('button', { name: what === 'breath' ? 'With breath' : 'Begin' }).click();
+  expect(await until(page, 'Rest a moment'), `${what}: never asked to rest (${await line(page)})`);
+  const ready = Date.now() - t0;
+  await page.screenshot({ path: `shots/learn-${what}-rest.png` });
+  expect(await until(page, what === 'breath' ? 'blow gently' : 'do something', 15_000), `${what}: never asked to move`);
+  // Three movements within the seven seconds.
+  for (let i = 0; i < 3; i++) {
+    await page.waitForTimeout(600);
+    await page.evaluate(() => (window.act = 1));
+    await page.waitForTimeout(900);
+    if (i === 1) await page.screenshot({ path: `shots/learn-${what}-move.png` });
+    await page.evaluate(() => (window.act = 0));
+    await page.waitForTimeout(500);
+  }
+  const playing = await page.getByRole('button', { name: 'Finished' }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  expect(playing, `${what}: nothing was learnt (${await line(page)})`);
+  if (!playing) { await context.close(); return; }
+  await page.waitForTimeout(1200);
+  for (let i = 0; i < 8; i++) {
+    await page.evaluate(() => (window.act = 1));
+    await page.waitForTimeout(i % 3 === 2 ? 1900 : 700);
+    await page.evaluate(() => (window.act = 0));
+    await page.waitForTimeout(700);
+  }
+  await page.screenshot({ path: `shots/learn-${what}-playing.png` });
+  if (what === 'face') {
+    // The face goes out of view in the middle of a note: it closes, and this is said.
+    await page.evaluate(() => (window.act = 1));
+    await page.waitForTimeout(600);
+    await page.evaluate(() => (window.present = false));
+    await page.waitForTimeout(1500);
+    out.lostFace = await page.locator('#seen').textContent();
+    expect(out.lostFace === 'I cannot see you', `a lost face is not said: ${out.lostFace}`);
+    await page.evaluate(() => { window.present = true; window.act = 0; window.light = 0.12; });
+    await page.waitForTimeout(1500);
+    out.inTheDark = await page.locator('#seen').textContent();
+    expect(out.inTheDark === 'It is too dark', `the dark is not said: ${out.inTheDark}`);
+    await page.evaluate(() => (window.light = 1));
+  }
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const events = await page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept'))[0].events);
+  const lifts = events.filter((e) => e.kind === 'lift').length, wanted = what === 'face' ? 9 : 8; // the face also goes out of view once
+  const ends = events.filter((e) => e.kind === 'end').length;
+  out[what] = { secondsUntilReady: +(ready / 1000).toFixed(1), movements: wanted, notes: lifts, ends, glides: events.filter((e) => e.kind === 'glide').length };
+  expect(Math.abs(lifts - wanted) <= (what === 'face' ? 1 : 0), `${what}: ${wanted} movements gave ${lifts} notes`);
+  expect(ends >= lifts - 1, `${what}: a note was left hanging`);
+  await context.close();
+}
+
+await learnAndPlay('face', 'en');
+await learnAndPlay('hand', 'en');
+await learnAndPlay('breath', 'en');
+// Nobody moves: it blames nobody and offers to look again or a key.
+{
+  const { context, page } = await open('hand');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  expect(await until(page, 'did not see it well'), `stillness was taken for a movement (${await line(page)})`);
+  await page.screenshot({ path: 'shots/learn-unclear.png' });
+  await page.getByRole('button', { name: 'Play by key or touch' }).click();
+  expect(await page.getByRole('button', { name: 'Finished' }).isVisible(), 'the key is not offered');
+  out.stillness = 'said it did not see a movement';
+  await context.close();
+}
+// The camera refused.
+{
+  const { context, page } = await open('hand');
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; });
+  await page.getByRole('button', { name: 'Begin' }).click();
+  expect(await until(page, 'did not open', 10_000), 'a refused camera is not said');
+  out.refused = 'said, with a key offered';
+  await context.close();
+}
+await browser.close();
+server.kill();
+writeFileSync('results/camera.json', JSON.stringify({ what: 'tools/camera.mjs: a drawn face and a drawn hand as the camera, headless Chromium, no real person', ...out, problems }, null, 1) + '\n');
+console.log(JSON.stringify({ ...out, problems }, null, 1));
+process.exit(problems.length ? 1 : 0);

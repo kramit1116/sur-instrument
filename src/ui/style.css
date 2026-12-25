@@ -33,3 +33,6 @@ body.dark #loom { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 .pad { margin: 1rem; }
 h1, h2, button { overflow-wrap: anywhere; }
+.large { font-size: 1.9rem; line-height: 1.35; }
+#dot { position: fixed; z-index: 2; top: max(.6rem, env(safe-area-inset-top)); left: .6rem; width: 16px; height: 16px; margin: 0; border-radius: 50%; background: #b0392c; border: 2px solid var(--pale); overflow: hidden; text-indent: 40px; white-space: nowrap; }
+#dot[hidden] { display: none; }

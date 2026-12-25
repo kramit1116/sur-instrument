@@ -1,0 +1,37 @@
+// What is watched, once learnt: one channel of the face, or the picture itself, or the breath.
+import { CLEAR, Gate, Picture, learn, type Learnt } from './learn';
+
+/** One moment as the senses give it. `face` is null when no face is in view, and absent without the face model. */
+export interface Frame { face?: ArrayLike<number> | null; picture?: ArrayLike<number>; breath?: number }
+export interface Sense { kind: 'face' | 'picture' | 'breath'; learnt: Learnt; gate: Gate; read(f: Frame): ArrayLike<number> | null }
+
+const make = (kind: Sense['kind'], learnt: Learnt, read: Sense['read']): Sense => ({ kind, learnt, gate: new Gate(learnt), read });
+
+/** From a stretch of stillness and a stretch of moving, the clearest thing to watch; null if nothing stood out. */
+export function understand(still: Frame[], moved: Frame[]): Sense | null {
+  const found: Sense[] = [];
+  const breathing = (fs: Frame[]) => fs.flatMap((f) => (f.breath === undefined ? [] : [[f.breath]]));
+  const b = learn(breathing(still), breathing(moved), 0.02);
+  if (b && b.sign > 0 && b.clear >= CLEAR) found.push(make('breath', b, (f) => (f.breath === undefined ? null : [f.breath])));
+
+  const faces = (fs: Frame[]) => fs.flatMap((f) => (f.face ? [f.face] : []));
+  const sf = faces(still), mf = faces(moved);
+  // A face model is trusted only if it saw the face most of the time.
+  if (sf.length > still.length / 2 && mf.length > moved.length / 2) {
+    const l = learn(sf, mf, 0.012);
+    // And a movement must be more than a flicker of its numbers.
+    if (l && l.clear >= CLEAR && l.far >= 0.05) found.push(make('face', l, (f) => f.face ?? null));
+  }
+
+  const pictures = (fs: Frame[]) => fs.flatMap((f) => (f.picture ? [f.picture] : []));
+  const sp = pictures(still), mp = pictures(moved);
+  if (sp.length > 8 && mp.length > 8) {
+    // Learn the picture from every other frame and judge it on the rest, so that noise cannot pass for movement.
+    const even = <T>(a: T[]) => a.filter((_, i) => i % 2 === 0), odd = <T>(a: T[]) => a.filter((_, i) => i % 2 === 1);
+    const p = new Picture(even(sp), even(mp));
+    const l = learn(odd(sp).map((f) => [p.value(f)]), odd(mp).map((f) => [p.value(f)]), 0.05);
+    if (l && l.sign > 0 && l.clear >= CLEAR && l.far >= 0.45) found.push(make('picture', l, (f) => (f.picture ? [p.value(f.picture)] : null)));
+  }
+  // The face, when it is clear enough, is not fooled by the light or by somebody walking behind.
+  return found.find((s) => s.kind === 'face') ?? found.sort((x, y) => y.learnt.clear - x.learnt.clear)[0] ?? null;
+}

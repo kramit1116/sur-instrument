@@ -3,7 +3,7 @@
 import type { Note } from './ragas';
 
 /** One thing that happened: a note opened, moved or closed. Times are in seconds from the start of the piece. */
-export interface Event { t: number; who: number; kind: 'lift' | 'glide' | 'end'; note: Note; level: number }
+export interface Event { t: number; who: number; kind: 'lift' | 'glide' | 'level' | 'end'; note: Note; level: number }
 export interface Piece { v: 1; raga: string; sa: number; made: string; events: Event[] }
 
 /** A figure: what one opening of one player wove, in seconds of cloth. */
@@ -25,7 +25,8 @@ export function weave(events: Event[], now?: number): { figures: Figure[]; lengt
     held.delete(who);
   };
   for (const e of events) {
-    if (e.kind === 'end') close(e.who, e.t);
+    if (e.kind === 'level') { const f = held.get(e.who); if (f) f.level = Math.max(f.level, e.level); }
+    else if (e.kind === 'end') close(e.who, e.t);
     else if (e.kind === 'lift') {
       close(e.who, e.t);
       const f = { who: e.who, level: e.level, open: true, parts: [{ note: e.note, from: e.t, to: e.t }] };
@@ -66,7 +67,7 @@ export function weave(events: Event[], now?: number): { figures: Figure[]; lengt
 export function readPiece(x: unknown): Piece | null {
   const p = x as Piece;
   if (p?.v !== 1 || typeof p.raga !== 'string' || !Number.isFinite(p.sa) || !Array.isArray(p.events)) return null;
-  const ok = p.events.every((e) => Number.isFinite(e.t) && (e.who === 0 || e.who === 1) && ['lift', 'glide', 'end'].includes(e.kind) && /^[SrRgGmMPdDnN][.']?$/.test(e.note) && Number.isFinite(e.level));
+  const ok = p.events.every((e) => Number.isFinite(e.t) && (e.who === 0 || e.who === 1) && ['lift', 'glide', 'level', 'end'].includes(e.kind) && /^[SrRgGmMPdDnN][.']?$/.test(e.note) && Number.isFinite(e.level));
   return ok ? p : null;
 }
 

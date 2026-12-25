@@ -7,5 +7,8 @@
   to `results/listen/`.
 - Milestone 3 done: first sight, playing by key or touch, the loom, kept cloths as PNG and WAV, one switch, two languages;
   `node tools/check.mjs` (`results/page.json`).
-- Next: milestone 4, learning a movement by camera (face model and picture without a model) and breath.
+- Milestone 4 done: the face model, the picture without a model, breath; `node tools/camera.mjs` gives the built program a
+  drawn face, a drawn hand and a hiss (`results/camera.json`). The page's security policy stops the face library's usage log.
+- Next: milestone 5, two together.
+- Known: the face model runs on the page's own thread, not in a worker; not measured on a slow phone.
 - Known: nobody has heard or played it. Resting notes and phrases of seven ragas need a source or a musician.

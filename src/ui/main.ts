@@ -4,6 +4,8 @@ import '@fontsource/mukta/600.css';
 import './style.css';
 import { lasts, readPiece, trimmed, weave, type Event, type Piece } from '../core/cloth';
 import { Line } from '../core/line';
+import { understand, type Frame, type Sense } from '../core/sense';
+import { openBreath, openCamera, type Moment, type Watch } from '../see/watch';
 import { Player } from '../core/play';
 import { RAGAS, raga, ragaOfHour, type Raga } from '../core/ragas';
 import { playPiece, sing, usesMa } from '../sound/playback';
@@ -13,7 +15,7 @@ import { STRINGS as S } from '../strings';
 import { across, clothPicture, DYE, drawBorder, drawCloth, drawWarp, ROOM, PALE } from './loom';
 
 type Lang = 'hi' | 'en';
-type Screen = 'first' | 'play' | 'choose' | 'finished' | 'kept';
+type Screen = 'first' | 'learn' | 'play' | 'choose' | 'finished' | 'kept';
 type Pitch = keyof typeof SA;
 
 const store = {
@@ -67,7 +69,8 @@ const now = () => (live ? live.ctx.currentTime - zero : 0);
 
 function newPlayer() {
   player = new Player(new Line(current), (e) => {
-    const event: Event = { t: +e.t.toFixed(3), who: 0, kind: e.kind, note: e.note, level: 0.7 };
+    if (e.kind === 'lift') loud = movement && !held.size ? 0.4 + 0.6 * movement.level : 0.7;
+    const event: Event = { t: +e.t.toFixed(3), who: 0, kind: e.kind, note: e.note, level: +loud.toFixed(2) };
     events.push(event);
     sing(live!.sound, current.id, event, live!.ctx.currentTime);
   });
@@ -76,9 +79,103 @@ function newPlayer() {
 /** Tell the player how things stand. Called at once on a press, and again with every picture. */
 function feed() {
   if (!player || !live || screen !== 'play') return;
-  const open = held.size > 0;
+  const open = held.size > 0 || !!movement?.open;
   player.feed(now(), { open, began: open && !wasOpen, ended: !open && wasOpen });
   wasOpen = open;
+  if (open) lastSound = performance.now();
+  // How far the movement is open is heard moment by moment.
+  if (open && !held.size && movement && player.note && now() - levelAt > 0.1 && Math.abs(0.4 + 0.6 * movement.level - loud) > 0.15) {
+    loud = 0.4 + 0.6 * movement.level;
+    levelAt = now();
+    const event: Event = { t: +levelAt.toFixed(3), who: 0, kind: 'level', note: player.note, level: +loud.toFixed(2) };
+    events.push(event);
+    sing(live.sound, current.id, event, live.ctx.currentTime);
+  }
+}
+
+// ---- learning a movement ----
+
+type Phase = 'ask' | 'loading' | 'still' | 'move' | 'unclear' | 'refused';
+let watch: Watch | null = null, sense: Sense | null = null, phase: Phase = 'ask', wanted: Watch['kind'] = 'camera';
+let movement: { open: boolean; level: number } | null = null, stir = 0, seeing: 'face' | 'noFace' | 'dark' | null = null;
+let still: Frame[] = [], moved: Frame[] = [], lesson = 0, loud = 0.7, levelAt = 0, lastSound = 0;
+
+function unwatch() {
+  lesson++;
+  watch?.stop();
+  watch = null;
+  sense = null;
+  movement = null;
+  seeing = null;
+  stir = 0;
+}
+
+function see(m: Moment) {
+  stir = Math.max(m.stir, stir * 0.85);
+  // "I cannot see you" is said only when it is a face that is being watched.
+  seeing = m.dark ? 'dark' : m.face ? 'face' : m.face === null && sense?.kind === 'face' ? 'noFace' : null;
+  if (screen === 'learn') {
+    if (phase === 'still') still.push(m);
+    else if (phase === 'move') moved.push(m);
+  } else if (sense && screen === 'play' && live) {
+    movement = sense.gate.feed(now(), sense.read(m));
+    feed();
+  }
+}
+
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** The ten seconds: be still, then do something easy. */
+async function learnWith(kind: Watch['kind']) {
+  releaseAll();
+  // A new weaving puts away what was watched before, so it comes first.
+  if (!live) begin(false);
+  unwatch();
+  const mine = lesson, here = () => mine === lesson;
+  const say = (p: Phase) => { phase = p; render(); };
+  wanted = kind;
+  screen = 'learn';
+  say('ask');
+  try {
+    const w = kind === 'camera' ? await openCamera() : await openBreath(live!.ctx);
+    if (!here()) return w.stop();
+    watch = w;
+  } catch (e) {
+    console.warn(e);
+    if (here()) say('refused');
+    return;
+  }
+  if (kind === 'camera') {
+    say('loading');
+    await watch.loadFace();
+    if (!here()) return;
+  }
+  watch.start(see);
+  await measure(mine);
+}
+
+async function measure(mine: number) {
+  const here = () => mine === lesson;
+  const say = (p: Phase) => { phase = p; render(); };
+  sense = null;
+  movement = null;
+  still = [];
+  moved = [];
+  say('still');
+  // A second to settle before the stillness is measured.
+  await wait(1000);
+  if (!here()) return;
+  still = [];
+  await wait(2500);
+  if (!here()) return;
+  say('move');
+  await wait(7000);
+  if (!here()) return;
+  sense = understand(still, moved);
+  still = moved = [];
+  if (!sense) return say('unclear');
+  lastPress = performance.now();
+  go('play');
 }
 
 function press(source: string) {
@@ -94,7 +191,8 @@ function releaseAll() {
   feed();
 }
 
-function begin() {
+function begin(play = true) {
+  unwatch();
   hush();
   live = openSound(current.id, SA[pitch]);
   zero = live.ctx.currentTime;
@@ -104,7 +202,7 @@ function begin() {
   rested = false;
   begunAt = lastPress = performance.now();
   newPlayer();
-  go('play');
+  if (play) go('play');
 }
 
 /** Another raga or another height in the middle: the cloth goes on, the drone is strung again. */
@@ -115,6 +213,8 @@ function restring() {
   live = openSound(current.id, SA[pitch]);
   zero = live.ctx.currentTime - at;
   newPlayer();
+  // The microphone was listening on the old sound, which is gone.
+  if (watch?.kind === 'breath') unwatch();
 }
 
 // ---- the cloth that is finished ----
@@ -124,6 +224,7 @@ let keptOk = true;
 
 function finish() {
   releaseAll();
+  unwatch();
   hush();
   if (!events.length) { piece = null; go('finished'); return; }
   piece = trimmed({ v: 1, raga: current.id, sa: SA[pitch], made: new Date().toISOString(), events });
@@ -188,6 +289,8 @@ function render() {
   if (hearing !== null) { clearTimeout(hearing); hearing = null; hush(); }
   document.documentElement.lang = lang;
   document.title = `${S.title[lang]} · ${screen === 'first' ? S.lead[lang] : current[lang]}`;
+  // Leaving for the first sight or a finished cloth puts the camera away.
+  if (screen === 'first' || screen === 'kept') { unwatch(); hush(); }
   document.body.classList.toggle('dark', screen === 'play' && soundOnly);
   canvas.tabIndex = screen === 'play' ? 0 : -1;
   canvas.setAttribute('aria-hidden', String(screen !== 'play'));
@@ -204,19 +307,38 @@ const screens: Record<Screen, () => Node[]> = {
   first: () => [
     h('div', { className: 'top' }, h('h1', {}, S.title[lang]), h('p', {}, S.lead[lang])),
     h('div', { className: 'spacer' }),
-    first(button(S.start[lang], begin, 'main')),
+    // Somebody with one switch cannot be asked to move for a camera: the switch plays at once.
+    first(button(S.start[lang], () => (oneSwitch ? begin() : void learnWith('camera')), 'main')),
     h('div', { className: 'row pad' },
+      button(S.noCamera[lang], () => begin(), 'quiet'),
+      button(S.byBreath[lang], () => void learnWith('breath'), 'quiet'),
       kept().length ? button(S.kept[lang], () => go('kept'), 'quiet') : null,
       button(S.otherLang[lang], () => { lang = lang === 'hi' ? 'en' : 'hi'; store.set('lang', lang); render(); }, 'quiet')),
     h('div', { className: 'spacer' }),
   ],
+  learn: () => {
+    const words = { ask: wanted === 'camera' ? S.askCamera : S.askMic, loading: S.loading, still: S.beStill, move: wanted === 'camera' ? S.doMove : S.doBreathe, unclear: S.unclear, refused: S.refused }[phase];
+    const failed = phase === 'unclear' || phase === 'refused';
+    const line = h('p', { className: 'large' }, words[lang]);
+    line.setAttribute('aria-live', 'assertive');
+    return [
+      h('div', { className: 'top' }, line, h('p', { id: 'seen' })),
+      h('div', { className: 'spacer' }),
+      h('div', { className: 'bar' },
+        phase === 'unclear' ? first(button(S.look[lang], () => void measure(++lesson))) : null,
+        (failed ? first : <T>(x: T) => x)(button(S.useKey[lang], () => { unwatch(); go('play'); })),
+        button(S.back[lang], () => go('first'))),
+    ];
+  },
   play: () => {
     const bar = h('div', { className: 'bar' },
       button(S.finish[lang], finish),
+      button(S.learnAgain[lang], () => void learnWith(watch?.kind ?? 'camera')),
       button(`${S.choose[lang]}: ${current[lang]}`, () => { releaseAll(); go('choose'); }),
       button(soundOnly ? S.showPicture[lang] : S.picture[lang], () => { soundOnly = !soundOnly; render(); }));
     const say = h('div', { className: 'top' }, h('p', {}, S.inRaga[lang](current[lang])), h('p', { id: 'how' }, events.length ? '' : S.howTo[lang]));
     say.setAttribute('aria-live', 'polite');
+    say.append(h('p', { id: 'seen' }));
     return [say, soundOnly ? h('p', { className: 'word' }, S.picture[lang]) : h('div', { className: 'spacer' }), bar];
   },
   choose: () => [
@@ -237,7 +359,7 @@ const screens: Record<Screen, () => Node[]> = {
       button(S.back[lang], () => go('play'))),
   ],
   finished: () => {
-    const again = button(S.again[lang], begin);
+    const again = button(S.again[lang], () => begin());
     const home = button(S.back[lang], () => go('first'));
     if (!piece) return [h('div', { className: 'sheet' }, h('p', {}, S.nothing[lang]), first(again), home)];
     const p = piece;
@@ -336,7 +458,7 @@ addEventListener('pointermove', () => { if (screen === 'play' && !held.size) las
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => {
   if (!live) return;
-  if (document.hidden) { releaseAll(); void live.ctx.suspend(); } else void live.ctx.resume();
+  if (document.hidden) { movement = null; releaseAll(); void live.ctx.suspend(); } else void live.ctx.resume();
 });
 
 // ---- the picture ----
@@ -356,18 +478,29 @@ function frame() {
     const want = !events.length ? S.howTo[lang] : events.length < 6 ? S.holdOn[lang] : '';
     if (how.textContent !== want) how.textContent = want;
   }
-  ui.querySelector('.bar')?.classList.toggle('faded', performance.now() - lastPress < 3000 && events.length > 0);
+  ui.querySelector('.bar')?.classList.toggle('faded', performance.now() - Math.max(lastPress, lastSound) < 3000 && events.length > 0);
   if (document.body.classList.contains('dark')) return;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   g.fillStyle = ROOM;
   g.fillRect(0, 0, W, H);
-  if (screen !== 'play' && screen !== 'first') return;
-  const t = now(), playing = screen === 'play';
+  // A dot of madder for as long as the camera or the microphone is on.
+  const dot = document.querySelector<HTMLElement>('#dot')!;
+  dot.hidden = !watch;
+  if (watch) dot.title = (watch.kind === 'camera' ? S.cameraOn : S.micOn)[lang];
+  if (watch) dot.textContent = dot.title;
+  const seen = ui.querySelector('#seen');
+  if (seen) {
+    const word = seeing === 'dark' ? S.dark[lang] : seeing === 'noFace' ? S.noFace[lang] : seeing === 'face' && screen === 'learn' ? S.faceSeen[lang] : '';
+    if (seen.textContent !== word) seen.textContent = word;
+  }
+  stir *= 0.97;
+  if (screen !== 'play' && screen !== 'first' && screen !== 'learn') return;
+  const t = live ? now() : performance.now() / 1000, playing = screen === 'play';
   // Until the first note there is only warp; after it the cloth runs down to the strip of buttons.
   const fell = Math.round(H * (playing && events.length ? 0.34 : 1)), bottom = H - Math.round((ui.querySelector<HTMLElement>('.bar')?.offsetHeight ?? 0) * px);
   const w = Math.min(W, 560 * px), x = Math.round((W - w) / 2);
   const strings = live ? live.sound.plucked.map((at) => at - zero) : [-9, -9, -9, -9];
-  drawWarp(g, W, fell, px, strings, t, calm.matches);
+  drawWarp(g, W, fell, px, strings, t, calm.matches, screen === 'learn' ? stir : 0);
   if (!playing || !events.length) return;
   const { figures, length } = weave(events, t);
   // With less motion asked for, the cloth moves only when a figure is finished, and then by the whole of it.

@@ -90,9 +90,10 @@ export function drawBorder(g: CanvasRenderingContext2D, f: Frame, length: number
 }
 
 /** The warp above the fell, with the four strings of the tanpura among it. */
-export function drawWarp(g: CanvasRenderingContext2D, W: number, bottom: number, px: number, strings: number[], now: number, still: boolean) {
-  g.fillStyle = '#cdbb9b2b';
-  for (let x = 2 * px; x < W; x += 8 * px) g.fillRect(x, 0, px, bottom);
+export function drawWarp(g: CanvasRenderingContext2D, W: number, bottom: number, px: number, strings: number[], now: number, still: boolean, stir = 0) {
+  g.fillStyle = stir > 0.05 ? `rgba(205,187,155,${0.17 + 0.4 * stir})` : '#cdbb9b2b';
+  // The threads move with what is seen, so that one knows that one is seen.
+  for (let x = 2 * px; x < W; x += 8 * px) g.fillRect(x + (still ? 0 : 5 * px * stir * Math.sin(x / (23 * px) + now * 9)), 0, px, bottom);
   strings.forEach((at, i) => {
     const age = now - at, live = age >= 0 ? Math.exp(-age * 0.9) : 0;
     const x = W * (0.2 + 0.2 * i), swing = still ? 0 : 6 * px * live * Math.sin(age * 34 + i);

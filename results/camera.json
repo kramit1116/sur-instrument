@@ -1,0 +1,29 @@
+{
+ "what": "tools/camera.mjs: a drawn face and a drawn hand as the camera, headless Chromium, no real person",
+ "lostFace": "I cannot see you",
+ "inTheDark": "It is too dark",
+ "face": {
+  "secondsUntilReady": 3.8,
+  "movements": 9,
+  "notes": 9,
+  "ends": 9,
+  "glides": 1
+ },
+ "hand": {
+  "secondsUntilReady": 3.6,
+  "movements": 8,
+  "notes": 8,
+  "ends": 8,
+  "glides": 1
+ },
+ "breath": {
+  "secondsUntilReady": 2.1,
+  "movements": 8,
+  "notes": 8,
+  "ends": 8,
+  "glides": 1
+ },
+ "stillness": "said it did not see a movement",
+ "refused": "said, with a key offered",
+ "problems": []
+}
