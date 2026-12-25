@@ -1,6 +1,12 @@
 {
  "oneSwitch": {
-  "notes": 4
+  "notesBeforeAndAfterRests": 8,
+  "notes": 11,
+  "cloths": 1
+ },
+ "reloaded": {
+  "notes": 7,
+  "ends": 7
  },
  "twoByHand": [
   4,
@@ -8,17 +14,17 @@
  ],
  "keyToNote": {
   "presses": 20,
-  "msInThePage": 0.6,
-  "worstMsInThePage": 3.6,
+  "msInThePage": 0.8,
+  "worstMsInThePage": 4.7,
   "msBaseLatency": 10,
   "msOutputLatencyHeadless": 32,
   "note": "headless Chromium; a phone and its loudspeaker add more, which only a person can measure"
  },
  "savedSound": {
-  "bytes": 1256876,
+  "bytes": 1259436,
   "riff": "RIFF",
-  "peak": 0.3
+  "peak": 0.31
  },
- "savedPicture": 96028,
+ "savedPicture": 95854,
  "problems": []
 }

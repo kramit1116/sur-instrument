@@ -151,3 +151,17 @@ describe('when rest moves', () => {
     expect(notes[0]![1] - notes[0]![0]).toBeGreaterThan(5.9);
   });
 });
+
+describe('a phone where the face model is slow', () => {
+  // A face that moves, and the same movement in the plain picture: 64 numbers, a few of which brighten.
+  const r = seeded(21);
+  const frame = (v: number): Frame => ({
+    face: [0.2 + 0.005 * bell(r), 0.1 + 0.5 * v + 0.005 * bell(r)],
+    picture: Array.from({ length: 64 }, (_, i) => 100 + 30 * Math.sin(i) + (i < 8 ? 60 * v : 0) + bell(r)),
+  });
+  const still = Array.from({ length: 90 }, () => frame(0)), moved = Array.from({ length: 200 }, (_, i) => frame(i % 60 < 30 ? 1 : 0));
+  it('takes the plain picture, which is quicker, and otherwise the face', () => {
+    expect(understand(still, moved)?.kind).toBe('face');
+    expect(understand(still, moved, true)?.kind).toBe('picture');
+  });
+});

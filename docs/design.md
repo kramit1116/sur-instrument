@@ -150,8 +150,13 @@ If time is short, cut in this order: the APK, "reach", breath, hearing it again,
 ## As built (2026-12-25)
 
 - Reach (the height of a movement choosing the pitch) and the APK are cut.
-- The face model runs on the page's own thread, not in a worker. With the processor slowed 6 times a face's note comes in
-  233 ms (`results/delay.json`), past the 150 aimed for. Nothing yet says so to the player on a slow phone.
+- The face model runs on the page's own thread, not in a worker. With the processor slowed 6 times its note came in
+  233 ms, past the 150 aimed for. So under 15 pictures a second while learning, the plain picture is taken if it saw the
+  movement too (50 ms, `results/delay.json`), and the model is stopped. If it did not, the face is used and the page says
+  that the note comes late.
+- An open note whose movement has not stirred for 9 s is closed, and where it stands becomes rest. This stands in for
+  "asked again quietly" below, which is not built. A hold longer than that is cut.
+- With one switch the buttons are asked for by a hold of 5 s, or come after 90 s of rest; not after 8 s as first built.
 - The camera path does not show an outline of the face, only the words "I can see a face" while learning.
 - While learning, the threads move with what is seen. "Be still" is measured with the drone sounding.
 - The made-up people are in `tests/learn.test.ts`; the drawn face, hand and hiss go through the built program in

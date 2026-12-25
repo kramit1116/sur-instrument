@@ -28,13 +28,15 @@ press "शुरू कीजिए", and say as little as you can.
 - Did the first movement they tried get seen? How long until they made a note on purpose?
 - Did they smile, frown, look for where the sound came from?
 - Did notes come that they did not mean? Did a note ever stay when they had let go?
+- With one switch: can they hold it for five seconds to ask for the buttons, or must somebody else touch them?
 - Did the delay between moving and hearing feel like their own doing?
 - After ten minutes: are they tired? Do they want to stop, or not to?
 
 ## Hindi to check
 
 Read `src/strings.ts` aloud. Least sure of: "साँस से" (with breath), "नया सीखो" (learn again, addressed to the program),
-"सिर्फ़ आवाज़" (sound only), "करघा" for the screen one plays on.
+"सिर्फ़ आवाज़" (sound only), "करघा" for the screen one plays on, and the newer lines: "आपकी भौंह से सुर लगेगा", "अब छोड़िए, बटन आएँगे", "बटन चाहिए तो देर
+तक दबाए रखिए, फिर छोड़िए", "पिछला कपड़ा", and the one about a slow phone.
 
 ## On a real phone
 

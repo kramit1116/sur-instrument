@@ -10,14 +10,16 @@ them. **Nobody has played it yet, and no musician has heard it.** It does not tr
 
 ## What it does
 
-- **Learns your movement in ten seconds.** Rest a moment, then do something easy, two or three times. It takes whatever
+- **Learns your movement in about ten seconds.** Rest a moment, then do something easy, two or three times. It takes whatever
   stood out most from your own stillness: a part of the face, a hand or a foot in front of the camera, or your breath.
   A note opens as soon as you leave your own trembling behind, and closes only when you have truly stopped.
 - **You cannot play a wrong note.** Each lift is the next note of a line made of the raga's own phrases, joined by its way
   up and down. Hold long, and the note goes to where it can rest.
 - Eight ragas, one for each part of the day. Two people can play together, each with their own movement and voice.
 - What you play is woven, as jamdani figures on a loom. Keep the cloth as a picture and the music as a sound file.
-- With one switch, everything can be reached: the buttons take turns by themselves.
+- With one switch, everything can be reached. While playing, hold it for five seconds and let go, and the buttons take
+  turns by themselves; resting never does that unless it lasts a minute and a half.
+- The cloth is written down as it grows: a phone call or a flat battery does not lose it.
 - Hindi and English. No account, no advertising, nothing sent anywhere. The camera's picture is never shown, saved or
   sent. After one visit it works with no network, and a phone's "Add to Home Screen" installs it.
 
@@ -56,8 +58,8 @@ node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
 | Measured, in headless Chromium on a cloud machine | Value | From |
 |---|---|---|
 | A key to its note, inside the page (the sound card adds more) | about 1 ms | `results/page.json` |
-| A face's movement to its note; processor as it is, 4 and 6 times slower | 40, 152, 233 ms | `results/delay.json` |
-| A hand's movement to its note, the same | 31, 79, 97 ms | `results/delay.json` |
+| A face's movement to its note; processor as it is, 4 and 6 times slower | 44, 37, 50 ms | `results/delay.json` |
+| A hand's movement to its note, the same | 31, 26, 53 ms | `results/delay.json` |
 | Held notes off their pitch, at most | 3 cents | `results/sound.json` |
 | First visit, compressed | 353 KB | `results/offline.json` |
 | The camera adds, once, compressed | 7.3 MB (18 MB unpacked) | `results/offline.json` |
@@ -65,8 +67,9 @@ node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
 ## Limits
 
 - Tried only with drawn faces and hands. Not on a real phone, not by a person, not with a real loudspeaker.
-- On a slow phone the face is read more slowly than the design wanted (under 150 ms): see the table. A hand or a key is
-  quicker.
+- On a slow phone the face model is too slow (233 ms at 6 times slower, when it was used). The program then watches the
+  plain picture instead, which the table above shows. A small movement, an eyebrow, may not show in the plain picture:
+  the face is used then, the note comes late, and the page says so.
 - Two hands cannot be told apart by the camera: with two, one plays by camera and the other by key or touch, or both by
   face.
 - A jerk nobody meant sounds a note. Every note belongs, so it is a surprise and not a mistake.

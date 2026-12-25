@@ -15,3 +15,9 @@
 - Known: the face model runs on the page's thread and is slow on a slow phone (`results/delay.json`); once in
   `tools/camera.mjs` a face gave one note more than it was moved (10 for 9), after the dark and light scene.
   Not tried on a device; nobody has heard or played it.
+- Review findings (2026-12-25), 1-7 and 9-11 done, 8 covered by 1: a note closes when nothing stirs and rest moves
+  there (`core/learn.ts`, made-up people in the tests); the cloth is written as it grows, offered at the next start, and
+  "Back" from learning returns to the loom; one switch asks for the buttons by a long hold, "Finished" is last and can be
+  taken back; breath is opened again after a new raga or height; a slow phone takes the plain picture or is told; what
+  was learnt is said; the model has its own cache. Checked in `tools/check.mjs` and `tools/camera.mjs`.
+  Once in several runs of `camera.mjs` a drawn face still gives one note more than it moved. Next: recheck.
