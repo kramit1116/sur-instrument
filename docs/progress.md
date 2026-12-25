@@ -37,3 +37,7 @@
   not fed for half a second after the camera or microphone starts; the extra note of the drawn face was traced to the
   dark scene (2 runs of 8) and a face now opens nothing in a room gone dark (0 of 8). I: `tools/preview.mjs` says what
   the server said. Next: final.
+- Final round 1 (fix), J, K, L done (2026-12-25). J: an open note closes when pictures stop for 0.8 s, come empty, or
+  the camera or microphone is taken away; it is said and asked for again. K: screen wake lock while learning, playing
+  and hearing. L: another raga or height begins a new cloth (both, so a cloth is heard as played). Tests in
+  `tools/camera.mjs` and `tools/check.mjs`; `camera.mjs`, `check.mjs` end clean. Next: recheck.

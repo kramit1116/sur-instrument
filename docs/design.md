@@ -176,5 +176,10 @@ If time is short, cut in this order: the APK, "reach", breath, hearing it again,
 - While learning, the threads move with what is seen. "Be still" is measured with the drone sounding.
 - The made-up people are in `tests/learn.test.ts`; the drawn face, hand and hiss go through the built program in
   `tools/camera.mjs`.
+- A cloth has one raga and one height, because it is heard again in them. Another of either begins a new cloth; the one
+  before is kept if it has three notes or more.
+- With no picture for 0.8 s, an empty picture, or a camera or microphone taken away, an open note closes. A lost camera
+  or microphone is said, and asked for again every 5 s and when the page is shown again.
+- The screen is asked to stay on while learning, playing and hearing a cloth.
 - The face library sends a usage log to its maker. A content security policy in the built page refuses it.
 

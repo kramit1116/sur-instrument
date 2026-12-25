@@ -24,7 +24,10 @@ them. **Nobody has played it yet, and no musician has heard it.** It does not tr
 - Two buttons stand under the loom, "More" and "Finished", so that a slip does little harm.
 - With one switch, everything can be reached. While playing, hold it for five seconds and let go, and the buttons take
   turns by themselves; resting never does that unless it lasts a minute and a half.
-- The cloth is written down as it grows: a phone call or a flat battery does not lose it.
+- The cloth is written down as it grows: a phone call or a flat battery does not lose it. If the camera or microphone is
+  taken away, the note closes, the page says so and asks for it again.
+- The screen stays on while somebody plays, where the phone's browser allows it.
+- One cloth is one raga at one height, so what is heard again is what was played.
 - Hindi and English. No account, no advertising, nothing sent anywhere. The camera's picture is never shown, saved or
   sent. After one visit it works with no network, and a phone's "Add to Home Screen" installs it.
 

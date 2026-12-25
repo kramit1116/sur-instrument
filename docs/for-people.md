@@ -44,9 +44,10 @@ press "शुरू कीजिए", and say as little as you can.
 Read `src/strings.ts` aloud. Least sure of: "साँस से" (with breath), "नया सीखो" (learn again, addressed to the program),
 "सिर्फ़ आवाज़" (sound only), "करघा" for the screen one plays on, and the newer lines: "आपकी भौंह से सुर लगेगा", "अब छोड़िए, बटन आएँगे", "बटन चाहिए तो देर
 तक दबाए रखिए, फिर छोड़िए", "पिछला कपड़ा", and the one about a slow phone. New:
-"और" (more), "अब आप।" (now you), "साथ में?" (play together?), "नाम", "जैसे: मीना, पहली बार".
+"कैमरा रुक गया", the line over the list of ragas about a new cloth, "और" (more), "अब आप।" (now you), "साथ में?" (play together?), "नाम", "जैसे: मीना, पहली बार".
 
 ## On a real phone
 
 Loudness over a small speaker; the delay through it; breath with the drone coming from the same phone (headphones may be
-needed); Android's "Add to Home Screen"; a screen reader on the buttons.
+needed); does the screen stay on for ten minutes of play without a touch; after a phone call in the middle, does the
+camera come back by itself; Android's "Add to Home Screen"; a screen reader on the buttons.
