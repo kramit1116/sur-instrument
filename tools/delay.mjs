@@ -17,7 +17,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const face = /window\.face=([\s\S]*?g\.restore\(\);\};)/.exec(readFileSync('tools/drawn-face.js', 'utf8'))[1];
 
 /** A camera made of a drawing. `window.act` says how far the movement is made, 0 to 1. */
-function camera({ face, what }) {
+function camera({ face, what, every, from }) {
   const c = document.createElement('canvas');
   c.width = 320;
   c.height = 240;
@@ -45,7 +45,7 @@ function camera({ face, what }) {
       g.beginPath();
       g.ellipse(200, 170 - 40 * window.act, 30, 38, 0, 0, 7);
       g.fill();
-    } else if (window.present) draw(window.act, 0, Math.sin(n / 17) * 1.5);
+    } else if (window.present) draw(window.act, 0, Math.sin(n / every + from) * 1.5);
     else { g.fillStyle = '#8a9aa0'; g.fillRect(0, 0, 320, 240); }
     if (window.light < 1) { g.fillStyle = `rgba(0,0,0,${1 - window.light})`; g.fillRect(0, 0, 320, 240); }
     // A camera is never quite still.
@@ -73,10 +73,10 @@ function camera({ face, what }) {
   navigator.mediaDevices.getUserMedia = async (wants) => (wants.audio ? breath() : (what === 'pair' ? wide : c).captureStream(30));
 }
 
-async function open(what, lang = 'en') {
+async function open(what, sway, lang = 'en') {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await context.addInitScript((l) => localStorage.setItem('tana:lang', l), lang);
-  await context.addInitScript(camera, { face, what });
+  await context.addInitScript(camera, { face, what, ...sway });
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
   // The one complaint expected is the policy refusing the face library's log.
@@ -85,8 +85,12 @@ async function open(what, lang = 'en') {
   await page.goto(URL);
   return { context, page };
 }
+// Three sways, so that one lucky place in the sway does not speak for all.
+const SWAYS = [{ every: 17, from: 0 }, { every: 34, from: 2 }, { every: 34, from: 4.5 }];
 for (const what of ['face', 'hand']) for (const slow of [1, 4, 6]) {
-  const { context, page } = await open(what);
+  const waits = [], takes = [];
+  for (const sway of SWAYS) {
+  const { context, page } = await open(what, sway);
   // The moment the voice is told to open.
   await page.evaluate(() => {
     const real = AudioParam.prototype.setTargetAtTime;
@@ -109,6 +113,7 @@ for (const what of ['face', 'hand']) for (const slow of [1, 4, 6]) {
   }
   const playing = await page.getByRole('button', { name: 'Finished' }).waitFor({ timeout: 20_000 }).then(() => true, () => false);
   if (!playing) { problems.push(`${what} x${slow}: nothing was learnt`); await context.close(); continue; }
+  takes.push((await page.locator('#how').textContent()).split('.')[0]);
   await page.waitForTimeout(1500);
   for (let i = 0; i < 20; i++) {
     await page.evaluate(() => { window.asked = performance.now(); window.act = 1; });
@@ -116,9 +121,13 @@ for (const what of ['face', 'hand']) for (const slow of [1, 4, 6]) {
     await page.evaluate(() => (window.act = 0));
     await page.waitForTimeout(700 + (i % 5) * 17);
   }
-  const waits = (await page.evaluate(() => window.waits)).sort((a, b) => a - b);
-  out[`${what}, processor ${slow === 1 ? 'as it is' : `${slow} times slower`}`] = waits.length ? { notes: `${waits.length} of 20`, middleMs: Math.round(waits[waits.length >> 1]), worstMs: Math.round(waits[waits.length - 1]) } : { notes: '0 of 20' };
+  const these = await page.evaluate(() => window.waits);
+  expect(these.length >= 18, `${what} x${slow}, sway ${sway.every}/${sway.from}: ${these.length} of 20 notes`);
+  waits.push(...these);
   await context.close();
+  }
+  waits.sort((a, b) => a - b);
+  out[`${what}, processor ${slow === 1 ? 'as it is' : `${slow} times slower`}`] = waits.length ? { notes: `${waits.length} of 60`, middleMs: Math.round(waits[waits.length >> 1]), worstMs: Math.round(waits[waits.length - 1]), takes: [...new Set(takes)] } : { notes: '0 of 60' };
 }
 await browser.close();
 server.kill();

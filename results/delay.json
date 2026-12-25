@@ -1,34 +1,52 @@
 {
  "what": "tools/delay.mjs: from the drawing changing to the voice being told to open, headless Chromium on a cloud machine. A real camera and loudspeaker add their own delay, which only a person can measure.",
  "face, processor as it is": {
-  "notes": "20 of 20",
-  "middleMs": 44,
-  "worstMs": 107
+  "notes": "60 of 60",
+  "middleMs": 33,
+  "worstMs": 63,
+  "takes": [
+   "Your eyebrow plays"
+  ]
  },
  "face, processor 4 times slower": {
-  "notes": "20 of 20",
-  "middleMs": 37,
-  "worstMs": 54
+  "notes": "60 of 60",
+  "middleMs": 27,
+  "worstMs": 56,
+  "takes": [
+   "The part you moved plays"
+  ]
  },
  "face, processor 6 times slower": {
-  "notes": "20 of 20",
-  "middleMs": 50,
-  "worstMs": 173
+  "notes": "60 of 60",
+  "middleMs": 35,
+  "worstMs": 72,
+  "takes": [
+   "The part you moved plays"
+  ]
  },
  "hand, processor as it is": {
-  "notes": "20 of 20",
-  "middleMs": 31,
-  "worstMs": 47
+  "notes": "60 of 60",
+  "middleMs": 24,
+  "worstMs": 50,
+  "takes": [
+   "The part you moved plays"
+  ]
  },
  "hand, processor 4 times slower": {
-  "notes": "20 of 20",
-  "middleMs": 26,
-  "worstMs": 60
+  "notes": "60 of 60",
+  "middleMs": 28,
+  "worstMs": 61,
+  "takes": [
+   "The part you moved plays"
+  ]
  },
  "hand, processor 6 times slower": {
-  "notes": "20 of 20",
-  "middleMs": 53,
-  "worstMs": 112
+  "notes": "60 of 60",
+  "middleMs": 29,
+  "worstMs": 84,
+  "takes": [
+   "The part you moved plays"
+  ]
  },
  "problems": []
 }
