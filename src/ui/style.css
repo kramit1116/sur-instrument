@@ -42,3 +42,25 @@ h1, h2, button { overflow-wrap: anywhere; }
 .sheet dt { font-weight: 600; margin-top: .6em; }
 .sheet dd { margin: 0; }
 a { color: var(--pale); overflow-wrap: anywhere; }
+
+button.ask { margin-top: .5rem; background: var(--madder); border-color: var(--pale); color: var(--pale); pointer-events: auto; text-shadow: none; }
+.cloth > div { position: relative; }
+.cloth .lamp { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+.name { display: flex; flex-direction: column; align-items: center; gap: .2rem; width: min(100%, 24rem); font-size: 1.1rem; }
+.name input { font: inherit; width: 100%; min-height: 3rem; padding: .2em .7em; text-align: center; background: transparent; color: var(--pale); border: 0; border-bottom: 2px solid #cdbb9b; border-radius: 0; }
+.name input::placeholder { color: #cdbb9b; opacity: .65; }
+.name input:focus-visible { outline: 4px double var(--pale); outline-offset: 3px; }
+.choices.kept { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 12rem)); justify-content: center; }
+.choices.kept button { align-items: center; padding: .6rem; gap: .2rem; }
+.little { width: 100%; max-width: 7.5rem; height: auto; }
+/* Cut from the loom: it lifts off where it was woven, sinks, and lies there, its loose threads last to settle. */
+@media (prefers-reduced-motion: no-preference) {
+  .cloth.off { position: relative; z-index: 1; }
+  .cloth.off { animation: off 2s cubic-bezier(.45, 0, .2, 1) both; }
+}
+@keyframes off {
+  0% { transform: translateY(-22%) scaleY(1.05); }
+  18% { transform: translateY(-24%) scaleY(1.06); }
+  82% { transform: translateY(1.5%) scaleY(.99); }
+  100% { transform: none; }
+}

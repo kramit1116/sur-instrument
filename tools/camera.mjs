@@ -1,15 +1,16 @@
 // The camera ways, through the real program: a drawn face and a drawn hand are given to it as its camera.
 //   npm run build && node tools/camera.mjs
 import { createRequire } from 'node:module';
-import { execSync, spawn } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+import { preview } from './preview.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(`${execSync('npm root -g').toString().trim()}/playwright`)); }
 const PORT = 4333, URL = `http://localhost:${PORT}/`;
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
-await new Promise((ok, no) => { server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && ok()); server.on('exit', () => no(new Error('no preview server'))); });
+const server = await preview(PORT);
 mkdirSync('shots', { recursive: true });
 const problems = [], out = {};
 const expect = (ok, what) => { if (!ok) problems.push(what); };
@@ -86,6 +87,7 @@ async function open(what, lang = 'en') {
   await page.goto(URL);
   return { context, page };
 }
+const more = (page) => page.getByRole('button', { name: /^(More|और)$/ }).click();
 const line = (page) => page.locator('.large').textContent({ timeout: 1000 }).catch(() => null);
 
 async function until(page, text, ms = 60_000) {
@@ -178,6 +180,7 @@ const counted = (page) => page.evaluate(() => {
   await lesson(page, 'act', 'Rest a moment');
   await lift(page, 'act', 3);
   await page.evaluate(() => (window.present2 = true));
+  await more(page);
   await page.getByRole('button', { name: 'Together' }).click();
   await page.getByRole('button', { name: 'The other by face too' }).click();
   await lesson(page, 'act2', 'Now for the second');
@@ -195,6 +198,7 @@ const counted = (page) => page.evaluate(() => {
   const { context, page } = await open('face');
   await page.getByRole('button', { name: 'Begin' }).click();
   await lesson(page, 'act', 'Rest a moment');
+  await more(page);
   await page.getByRole('button', { name: 'Together' }).click();
   await page.getByRole('button', { name: 'Play by key or touch' }).click();
   await lift(page, 'act', 3);
@@ -207,6 +211,7 @@ const counted = (page) => page.evaluate(() => {
   // "Learn again" and then "Back": there are still two.
   await page.getByRole('button', { name: 'Keep playing' }).click();
   await page.waitForTimeout(4000);
+  await more(page);
   await page.getByRole('button', { name: 'Learn again' }).click();
   expect(await until(page, 'Rest a moment'), 'learn again does not ask to rest');
   await page.getByRole('button', { name: 'Back' }).click();
@@ -227,6 +232,14 @@ const counted = (page) => page.evaluate(() => {
   out.saysWhat = await page.locator('#how').textContent();
   expect(/plays/.test(out.saysWhat), `what was learnt is not said: ${out.saysWhat}`);
   await lift(page, 'act', 3);
+  // The loom is left in the middle of a note: it closes, and does not sound on behind the sheet.
+  await page.evaluate(() => (window.act = 1));
+  await page.waitForTimeout(600);
+  await more(page);
+  out.leftOpen = await page.evaluate(() => { const e = JSON.parse(localStorage.getItem('tana:now')).events; return e.filter((x) => x.kind === 'lift').length - e.filter((x) => x.kind === 'end').length; });
+  expect(out.leftOpen === 0, 'a note was left sounding behind the sheet');
+  await page.evaluate(() => (window.act = 0));
+  await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Learn again' }).click();
   expect(await until(page, 'Rest a moment'), 'learn again does not ask to rest');
   await page.getByRole('button', { name: 'Back' }).click();
@@ -239,8 +252,8 @@ const counted = (page) => page.evaluate(() => {
   await lift(page, 'act', 2);
   await page.getByRole('button', { name: 'Finished' }).click();
   const [first] = await counted(page);
-  out.backAndOn = { moved: 8, notes: first };
-  expect(first === 8, `back from learning, and on after finishing: ${first} notes for 8 movements`);
+  out.backAndOn = { moved: 9, notes: first };
+  expect(first === 9, `back from learning, and on after finishing: ${first} notes for 9 movements`);
   await context.close();
 }
 // Rest is not where it was (a head has sunk), and the person goes on playing: after a try or two, a note each time.
@@ -275,10 +288,12 @@ for (const what of ['face', 'hand']) {
   await page.getByRole('button', { name: 'With breath' }).click();
   await lesson(page, 'act', 'Rest a moment', 'blow gently');
   await lift(page, 'act', 2);
+  await more(page);
   await page.getByRole('button', { name: /^Raga/ }).click();
   await page.locator('.choices button[aria-pressed="false"]').first().click();
   await page.waitForTimeout(1500);
   await lift(page, 'act', 3);
+  await more(page);
   await page.getByRole('button', { name: /^Raga/ }).click();
   await page.getByRole('button', { name: 'Low' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
@@ -289,6 +304,7 @@ for (const what of ['face', 'hand']) {
     const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (w) => { await new Promise((ok) => setTimeout(ok, 1500)); return ask(w); };
   });
+  await more(page);
   await page.getByRole('button', { name: /^Raga/ }).click();
   await page.getByRole('button', { name: 'High' }).click();
   await page.locator('.choices button[aria-pressed="false"]').first().click();

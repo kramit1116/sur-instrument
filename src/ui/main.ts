@@ -2,9 +2,9 @@
 import '@fontsource/mukta/500.css';
 import '@fontsource/mukta/600.css';
 import './style.css';
-import { among, lasts, readPiece, slight, trimmed, weave, type Event, type Piece } from '../core/cloth';
+import { NAME_LONG, among, lasts, lit, readPiece, slight, trimmed, weave, type Event, type Piece } from '../core/cloth';
 import { Line } from '../core/line';
-import { understand, type Frame, type Sense } from '../core/sense';
+import { glimpse, understand, type Frame, type Sense } from '../core/sense';
 import { openBreath, openCamera, type Moment, type Watch } from '../see/watch';
 import { Player } from '../core/play';
 import { RAGAS, raga, ragaOfHour, type Raga } from '../core/ragas';
@@ -12,10 +12,10 @@ import { playPiece, sing, usesMa } from '../sound/playback';
 import { SA, makeSound, type Sound } from '../sound/sound';
 import { pieceToWav } from '../sound/wav';
 import { STRINGS as S } from '../strings';
-import { across, clothPicture, DYE, drawBorder, drawCloth, drawWarp, ROOM, PALE } from './loom';
+import { across, bright, clothLayout, clothPicture, DYE, drawBorder, drawCloth, drawThread, drawWarp, ROOM, PALE } from './loom';
 
 type Lang = 'hi' | 'en';
-type Screen = 'first' | 'learn' | 'play' | 'choose' | 'together' | 'finished' | 'kept' | 'helper' | 'ragas';
+type Screen = 'first' | 'learn' | 'play' | 'more' | 'choose' | 'together' | 'finished' | 'kept' | 'helper' | 'ragas';
 type Pitch = keyof typeof SA;
 
 const store = {
@@ -25,6 +25,8 @@ const store = {
 const kept = (): Piece[] => { try { return (JSON.parse(store.get('kept') ?? '[]') as unknown[]).map(readPiece).filter((p): p is Piece => !!p); } catch { return []; } };
 const put = (p: Piece) => store.set('kept', JSON.stringify(among(kept(), p)));
 const isKept = (p: Piece) => kept().some((k) => k.made === p.made);
+/** The same cloth, where it lies, under the name it has now. */
+const rename = (p: Piece) => store.set('kept', JSON.stringify(kept().map((k) => (k.made === p.made ? { ...k, name: p.name } : k))));
 
 // A weaving that was never finished, because the phone rang or died or the page was put away, is kept now. One of a
 // note or two is only offered, and stays written down until something new is woven.
@@ -86,6 +88,8 @@ let events: Event[] = [];
 let zero = 0, begunAt = 0, rested = false, lastPress = 0, lastSound = 0;
 /** When this weaving was begun: what tells it from the others. */
 let made = '';
+/** What the weaving on the loom has been called, if it was taken off and named. */
+let named: string | undefined;
 
 const now = () => (live ? live.ctx.currentTime - zero : 0);
 
@@ -105,11 +109,11 @@ function record(event: Event) {
   if (event.kind !== 'level') keepNow();
 }
 
-const soFar = (): Piece => trimmed({ v: 1, raga: current.id, sa: SA[pitch], made, events });
+const soFar = (): Piece => trimmed({ v: 1, raga: current.id, sa: SA[pitch], made, events, name: named });
 /** Written down as it grows, not only when "Finished" is pressed. */
 function keepNow() {
   // Only while it is on the loom: hearing a finished cloth again must not write it down anew.
-  const onLoom = screen === 'play' || screen === 'learn' || screen === 'choose' || screen === 'together';
+  const onLoom = screen === 'play' || screen === 'learn' || screen === 'more' || screen === 'choose' || screen === 'together';
   if (live && onLoom && events.length) store.set('now', JSON.stringify(soFar()));
 }
 
@@ -149,8 +153,19 @@ function whose(source: string, rightHalf: boolean): 0 | 1 {
 
 type Phase = 'ask' | 'loading' | 'still' | 'move' | 'unclear' | 'refused';
 let watch: Watch | null = null, phase: Phase = 'ask', wanted: Watch['kind'] = 'camera', learner: 0 | 1 = 0;
-let stir = 0, seeing: 'face' | 'noFace' | 'dark' | null = null;
+let stir = 0, mirrored = 0, seeing: 'face' | 'noFace' | 'dark' | null = null;
 let still: Frame[] = [], moved: Frame[] = [], lesson = 0, lastFaceX = 0.5;
+/** How far the one being learnt is from their stillness, so that they can see it. */
+let glance: ((f: Frame) => number) | null = null;
+/** When the camera or microphone began: its first readings are not steady, and open no note. */
+let watchedSince = 0;
+const SETTLE = 500;
+/** Whether the room was already dark when somebody was learnt: then the dark is what they are read in. */
+let dim = false;
+const watching = (w: Watch) => {
+  watchedSince = performance.now();
+  w.start(see);
+};
 /** Who played, and what was watched for them, before "Learn again": until something new is learnt. */
 type Before = { together: boolean; kind: Watch['kind'] | undefined; senses: Pick<Part, 'sense' | 'side'>[] };
 let previous: Before | null = null;
@@ -193,10 +208,16 @@ function see(m: Moment) {
   if (screen === 'learn') {
     const mine = frameFor(parts[learner].side, m);
     if (phase === 'still') still.push(mine);
-    else if (phase === 'move') moved.push(mine);
+    else if (phase === 'move') {
+      moved.push(mine);
+      if (glance) mirrored += (glance(mine) - mirrored) * 0.5;
+    }
   }
-  if ((screen === 'play' || screen === 'learn') && live) {
-    for (const p of parts) if (p.sense) p.movement = p.sense.gate.feed(now(), p.sense.read(frameFor(p.side, m)));
+  if ((screen === 'play' || screen === 'learn') && live && performance.now() - watchedSince > SETTLE) {
+    // A face that can hardly be made out gives numbers that move by themselves. If the light has gone since they were
+    // learnt, their note closes and no other opens.
+    const blind = !!m.dark && !dim;
+    for (const p of parts) if (p.sense) p.movement = p.sense.gate.feed(now(), blind && p.sense.kind === 'face' ? null : p.sense.read(frameFor(p.side, m)));
     feed();
   }
 }
@@ -246,7 +267,7 @@ async function reopen(kind: Watch['kind']) {
     }
     if (!here()) return w.stop();
     watch = w;
-    w.start(see);
+    watching(w);
   } catch (e) {
     // A key or a touch plays all the same.
     console.warn(e);
@@ -333,7 +354,7 @@ async function learnWith(kind: Watch['kind'], who: 0 | 1 = 0) {
     await watch.loadFace();
     if (!here()) return;
   }
-  watch.start(see);
+  watching(watch);
   await measure(mine);
 }
 
@@ -344,6 +365,8 @@ async function measure(mine: number) {
   parts[learner].movement = null;
   still = [];
   moved = [];
+  glance = null;
+  mirrored = 0;
   say('still');
   // A second to settle before the stillness is measured.
   await wait(1000);
@@ -351,13 +374,16 @@ async function measure(mine: number) {
   still = [];
   await wait(2500);
   if (!here()) return;
+  glance = glimpse(still);
   say('move');
   await wait(7000);
   if (!here()) return;
   // Fewer pictures than this in the seven seconds, with the model looking, and its note comes late.
   const slow = watch?.kind === 'camera' && watch.names.length > 0 && moved.length < 7 * SLOW_FPS;
   const sense = understand(still, moved, slow);
+  dim = moved.filter((m) => (m as Moment).dark).length > moved.length / 2;
   still = moved = [];
+  glance = null;
   if (!sense) return say('unclear');
   previous = null;
   parts[learner].sense = sense;
@@ -374,7 +400,32 @@ function press(source: string, rightHalf = false) {
   if (!holding()) heldSince = performance.now();
   parts[whose(source, rightHalf)].held.add(source);
   feed();
+  invite(source, rightHalf);
 }
+
+/**
+ * The second player is let in by their first note, not by a menu: a hand that comes and stays while somebody else is
+ * playing, by their movement, by another key, or on the other half of the screen, is asked whether it would like to.
+ */
+let invited = false;
+const STAYS = 1200, ASKED_FOR = 10_000;
+function invite(source: string, rightHalf: boolean) {
+  if (invited || together || oneSwitch || screen !== 'play') return;
+  const others = [...parts[0].held].filter((s) => s !== source);
+  // Two fingers on the same half of the screen are one hand.
+  const beside = !!parts[0].sense || others.some((s) => !(s.startsWith('pointer') && source.startsWith('pointer')) || halves.get(s) !== rightHalf);
+  halves.set(source, rightHalf);
+  if (!beside) return;
+  const weaving = made;
+  setTimeout(() => {
+    if (invited || together || screen !== 'play' || made !== weaving || !parts[0].held.has(source)) return;
+    invited = true;
+    const ask = button(S.togetherAsk[lang], () => void join('hand'), 'ask');
+    ui.querySelector('.top')?.append(ask);
+    setTimeout(() => ask.remove(), ASKED_FOR);
+  }, STAYS);
+}
+const halves = new Map<string, boolean>();
 function release(source: string) {
   if (parts.map((p) => p.held.delete(source)).includes(true)) { lastPress = performance.now(); feed(); }
 }
@@ -383,6 +434,11 @@ function releaseAll() {
   feed();
 }
 const holding = () => parts.some((p) => p.held.size > 0);
+/** Close whatever is open, by hand or by movement, before the loom is left. */
+function closeNotes() {
+  parts.forEach((p) => (p.movement = null));
+  releaseAll();
+}
 let heldSince = 0;
 /** A hold this long, with one switch, asks for the buttons. A rest never does so by itself for a long while. */
 const ASK = 5000, LONG_REST = 90_000;
@@ -394,6 +450,8 @@ function begin(play = true) {
   zero = live.ctx.currentTime;
   events = [];
   made = new Date().toISOString();
+  named = undefined;
+  invited = false;
   left = null;
   off = null;
   previous = null;
@@ -430,11 +488,24 @@ let keptOk = true;
 /** The loom as it was left, so that "Finished" can be taken back. */
 let off: Before | null = null;
 
+/** The sound is left to die away by itself, and then put away. */
+function ringOut() {
+  if (!live) return;
+  const { ctx, timer } = live;
+  clearInterval(timer);
+  live = null;
+  setTimeout(() => void ctx.close(), 3500);
+}
+
+/** The cloth has just been cut from the loom, and is seen to come off it. */
+let cut = false;
+
 function finish() {
-  releaseAll();
   off = loomNow();
+  closeNotes();
   unwatch();
-  hush();
+  ringOut();
+  cut = true;
   if (!events.length) { piece = null; go('finished'); return; }
   piece = soFar();
   keptOk = put(piece);
@@ -455,11 +526,20 @@ function playOn() {
 }
 
 const day = (p: Piece) => new Date(p.made).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-const title = (p: Piece) => `${raga(p.raga)[lang]} · ${day(p)}`;
+const title = (p: Piece) => `${p.name || raga(p.raga)[lang]} · ${day(p)}`;
 
 function pictureOf(p: Piece) {
   const { figures, length } = weave(p.events);
   return clothPicture(figures, length, p.events.some((e) => e.who === 1), title(p), 'Mukta, sans-serif');
+}
+
+/** The cloth itself, small, to know it by. */
+function smallOf(p: Piece) {
+  const big = pictureOf(p), little = h('canvas', { width: 180, height: 240, className: 'little' });
+  // The newest end of the cloth, and no more of it than fits.
+  const tall = Math.min(big.height - 190, (big.width * 4) / 3);
+  little.getContext('2d')!.drawImage(big, 0, big.height - 170 - tall, big.width, tall, 0, 0, 180, 240);
+  return little;
 }
 
 function download(blob: Blob, name: string) {
@@ -472,19 +552,65 @@ function download(blob: Blob, name: string) {
 
 const fileName = (p: Piece, ext: string) => `tana-bana-${p.made.slice(0, 16).replace(/[:T]/g, '-')}-${p.raga}.${ext}`;
 
-let hearing: number | null = null;
+let hearing: number | null = null, lamp = 0;
+function darken() {
+  cancelAnimationFrame(lamp);
+  ui.querySelector('.lamp')?.remove();
+}
+
+/** While a cloth is heard, a light goes from figure to figure: what one sees is what one played. */
+function light(p: Piece, start: number) {
+  const cloth = ui.querySelector<HTMLElement>('.cloth'), sheet = cloth?.querySelector('canvas');
+  if (!cloth || !sheet) return;
+  const { figures, length } = weave(p.events), L = clothLayout(length);
+  // A small picture laid over the cloth is enough for soft light.
+  const over = h('canvas', { className: 'lamp', width: L.W / 4, height: Math.round(L.H / 4) });
+  over.setAttribute('aria-hidden', 'true');
+  cloth.firstElementChild!.append(over);
+  const o = over.getContext('2d')!;
+  let at: { x: number; y: number }[] = [];
+  const step = () => {
+    if (!live) return;
+    const spots = lit(figures, live.ctx.currentTime - start).map(({ u, note }) => ({ x: (L.x + L.w * (0.08 + 0.84 * across(note))) / 4, y: (L.top + (L.full - u) * L.speed) / 4 }));
+    // It glides from one to the next; with less motion asked for, it is simply there.
+    at = spots.map((s, i) => {
+      const was = at[i] ?? at[0];
+      return !was || calm.matches ? s : { x: was.x + (s.x - was.x) * 0.2, y: was.y + (s.y - was.y) * 0.2 };
+    });
+    o.globalCompositeOperation = 'source-over';
+    o.clearRect(0, 0, over.width, over.height);
+    o.fillStyle = 'rgba(36,26,22,0.62)';
+    o.fillRect(0, 0, over.width, over.height);
+    o.globalCompositeOperation = 'destination-out';
+    for (const { x, y } of at) {
+      const glow = o.createRadialGradient(x, y, 8, x, y, 46);
+      glow.addColorStop(0, '#000');
+      glow.addColorStop(0.55, '#000d');
+      glow.addColorStop(1, '#0000');
+      o.fillStyle = glow;
+      o.fillRect(x - 46, y - 46, 92, 92);
+    }
+    if (at.length) cloth.scrollTop = (at[0].y / over.height) * sheet.clientHeight - cloth.clientHeight / 2;
+    lamp = requestAnimationFrame(step);
+  };
+  step();
+}
+
 function hear(p: Piece, button: HTMLButtonElement) {
   const stop = () => {
     if (hearing !== null) clearTimeout(hearing);
     hearing = null;
+    darken();
     hush();
     button.textContent = S.hear[lang];
   };
   if (hearing !== null) return stop();
   live = openSound(p.raga, p.sa);
-  playPiece(live.sound, p, live.ctx.currentTime + 0.2);
+  const start = live.ctx.currentTime + 0.2;
+  playPiece(live.sound, p, start);
   button.textContent = S.stop[lang];
   hearing = window.setTimeout(stop, (lasts(p) + 3) * 1000);
+  light(p, start);
 }
 
 // ---- the screens ----
@@ -508,7 +634,7 @@ function go(to: Screen) {
 }
 
 function render() {
-  if (hearing !== null) { clearTimeout(hearing); hearing = null; hush(); }
+  if (hearing !== null) { clearTimeout(hearing); hearing = null; darken(); hush(); }
   document.documentElement.lang = lang;
   document.title = `${S.title[lang]} · ${screen === 'first' ? S.lead[lang] : current[lang]}`;
   // Leaving for the first sight or the kept cloths puts the camera away, and the loom is left for good.
@@ -559,18 +685,24 @@ const screens: Record<Screen, () => Node[]> = {
     ];
   },
   play: () => {
+    // Two, so that a hand that slips does little harm. "Finished" is last, so that one switch comes to it last.
     const bar = h('div', { className: 'bar' },
-      together ? button(S.alone[lang], leave) : button(S.together[lang], () => { releaseAll(); go('together'); }),
-      button(S.learnAgain[lang], () => void learnWith(parts[0].sense?.kind === 'breath' ? 'breath' : (watch?.kind ?? 'camera'))),
-      button(`${S.choose[lang]}: ${current[lang]}`, () => { releaseAll(); go('choose'); }),
-      button(soundOnly ? S.showPicture[lang] : S.picture[lang], () => { soundOnly = !soundOnly; render(); }),
-      // Last, so that one switch comes to it last.
+      button(S.more[lang], () => { closeNotes(); go('more'); }),
       button(S.finish[lang], finish));
     const say = h('div', { className: 'top' }, h('p', {}, S.inRaga[lang](current[lang])), h('p', { id: 'how' }, events.length ? '' : S.howTo[lang]));
     say.setAttribute('aria-live', 'polite');
     say.append(h('p', { id: 'seen' }));
     return [say, soundOnly ? h('p', { className: 'word' }, S.picture[lang]) : h('div', { className: 'spacer' }), bar];
   },
+  more: () => [
+    h('div', { className: 'sheet' },
+      h('h2', {}, S.more[lang]),
+      first(button(S.back[lang], () => go('play'))),
+      together ? button(S.alone[lang], leave) : button(S.together[lang], () => go('together')),
+      button(`${S.choose[lang]}: ${current[lang]}`, () => go('choose')),
+      button(soundOnly ? S.showPicture[lang] : S.picture[lang], () => { soundOnly = !soundOnly; go('play'); }),
+      button(S.learnAgain[lang], () => void learnWith(parts[0].sense?.kind === 'breath' ? 'breath' : (watch?.kind ?? 'camera')))),
+  ],
   together: () => {
     const watched = parts[0].sense;
     return [h('div', { className: 'sheet' },
@@ -605,9 +737,26 @@ const screens: Record<Screen, () => Node[]> = {
     const home = button(S.back[lang], () => go('first'));
     if (!piece) return [h('div', { className: 'sheet' }, h('p', {}, S.nothing[lang]), on ?? first(again), on ? again : null, home)].filter((n) => !!n);
     const p = piece;
-    const cloth = h('div', { className: 'cloth', tabIndex: 0 }, pictureOf(p));
+    const cloth = h('div', { className: 'cloth', tabIndex: 0 });
+    // The picture and, while it is heard, the light over it.
+    const lies = h('div', {}, pictureOf(p));
+    cloth.append(lies);
     cloth.setAttribute('role', 'img');
     cloth.setAttribute('aria-label', `${S.yours[lang]}: ${title(p)}`);
+    if (cut) cloth.classList.add('off');
+    cut = false;
+    const name = h('input', { type: 'text', value: p.name ?? '', maxLength: NAME_LONG, autocomplete: 'off', placeholder: S.nameExample[lang] });
+    name.oninput = () => {
+      p.name = name.value.trim() || undefined;
+      rename(p);
+      if (p.made === made) named = p.name;
+      if (left?.made === p.made) { left.name = p.name; if (!isKept(p)) store.set('now', JSON.stringify(p)); }
+    };
+    // The name is woven in under the cloth once it is written.
+    name.onchange = () => {
+      lies.replaceChildren(pictureOf(p));
+      cloth.setAttribute('aria-label', `${S.yours[lang]}: ${title(p)}`);
+    };
     let sure = false;
     const remove = button(S.remove[lang], (b) => {
       if (!sure) { sure = true; b.textContent = S.sure[lang]; return; }
@@ -620,10 +769,11 @@ const screens: Record<Screen, () => Node[]> = {
     return [h('div', { className: 'sheet' },
       h('h2', {}, S.yours[lang]),
       cloth,
+      h('label', { className: 'name' }, h('span', {}, S.name[lang]), name),
       h('div', { className: 'row' },
         on,
         (on ? <T>(x: T) => x : first)(button(S.hear[lang], (b) => hear(p, b))),
-        button(S.savePicture[lang], () => (cloth.firstChild as HTMLCanvasElement).toBlob((b) => b && download(b, fileName(p, 'png')))),
+        button(S.savePicture[lang], () => (lies.firstChild as HTMLCanvasElement).toBlob((b) => b && download(b, fileName(p, 'png')))),
         button(S.saveSound[lang], async (b) => {
           b.disabled = true;
           b.textContent = S.making[lang];
@@ -654,7 +804,13 @@ const screens: Record<Screen, () => Node[]> = {
   kept: () => [
     h('div', { className: 'sheet' },
       h('h2', {}, S.kept[lang]),
-      h('div', { className: 'choices' }, ...kept().map((p) => button(title(p), () => { piece = p; keptOk = true; go('finished'); }))),
+      h('div', { className: 'choices kept' }, ...kept().map((p) => {
+        const b = button('', () => { piece = p; keptOk = true; go('finished'); });
+        const little = smallOf(p);
+        little.setAttribute('aria-hidden', 'true');
+        b.append(little, h('span', {}, p.name || raga(p.raga)[lang]), h('small', {}, p.name ? `${raga(p.raga)[lang]} · ${day(p)}` : day(p)));
+        return b;
+      })),
       first(button(S.back[lang], () => go('first')))),
   ],
 };
@@ -695,6 +851,8 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Tab') { otherWays = true; oneSwitch = false; stopScan(); }
     return;
   }
+  // Writing a name is not playing, nor is it a switch.
+  if ((e.target as HTMLElement).tagName === 'INPUT') return;
   const single = e.key === ' ' || e.key === 'Enter';
   if (!single) { otherWays = true; oneSwitch = false; }
   const became = single && !otherWays && !oneSwitch;
@@ -745,7 +903,10 @@ function howNow(): string {
   if (oneSwitch && holding() && performance.now() - heldSince >= ASK) return S.letGo[lang];
   const lifts = events.filter((e) => e.kind === 'lift').length;
   const by = learntBy();
-  if (by && lifts < 4) return slowFace ? `${by} ${S.slowFace[lang]}` : by;
+  const slow = slowFace ? ` ${S.slowFace[lang]}` : '';
+  // Somebody who has just taught it their eyebrow needs no word about keys.
+  if (by && !events.length) return `${by}${slow} ${S.nowYou[lang]}`;
+  if (by && lifts < 4) return `${by}${slow}`;
   if (!events.length) return S.howTo[lang];
   if (oneSwitch) return lifts < 8 ? S.holdForButtons[lang] : '';
   return lifts < 4 ? S.holdOn[lang] : '';
@@ -790,7 +951,12 @@ function frame() {
   const fell = Math.round(H * (playing && events.length ? 0.34 : 1)), bottom = H - Math.round((ui.querySelector<HTMLElement>('.bar')?.offsetHeight ?? 0) * px);
   const w = Math.min(W, 560 * px), x = Math.round((W - w) / 2);
   const strings = live ? live.sound.plucked.map((at) => at - zero) : [-9, -9, -9, -9];
-  drawWarp(g, W, fell, px, strings, t, calm.matches, screen === 'learn' ? stir : 0);
+  // The unwoven threads go on to the floor, on either side of the cloth.
+  drawWarp(g, W, H, px, strings, t, calm.matches, screen === 'learn' ? stir : 0);
+  // "That is me": one thread of madder that goes up and down with them, from the first moment they are seen until
+  // their first note.
+  const mine = screen === 'learn' ? (phase === 'still' ? 0 : phase === 'move' ? mirrored : null) : playing && !events.length && parts[0].sense ? (parts[0].movement?.level ?? 0) : null;
+  if (mine !== null) drawThread(g, W, H * 0.66 - H * 0.24 * mine, px);
   if (!playing || !events.length) return;
   const { figures, length } = weave(events, t);
   // With less motion asked for, the cloth moves only when a figure is finished, and then by the whole of it.
@@ -801,18 +967,27 @@ function frame() {
   drawBorder(g, cloth, woven);
   g.fillStyle = '#0000004d';
   g.fillRect(0, fell - px, W, 2 * px);
-  // The notes that are open now, lying on the fell.
+  // The notes that are open now: each lights its own thread from the top to the cloth, to be seen across a room,
+  // and is wider the further the movement goes.
+  const under = Math.round((ui.querySelector<HTMLElement>('.top')?.offsetHeight ?? 0) * px);
   parts.forEach((p, who) => {
     const open = p.player?.note;
     if (!open) return;
     const cx = x + w * 0.08 + w * 0.84 * across(open);
+    const wide = w * (0.05 + 0.11 * Math.max(0, Math.min(1, p.movement && !p.held.size ? p.movement.level : (p.loud - 0.4) / 0.6)));
+    const dye = bright(who ? DYE.P : together ? DYE.S : DYE[open[0]]);
+    const top = Math.min(under, fell / 2);
+    const fade = g.createLinearGradient(0, top, 0, fell);
+    fade.addColorStop(0, `${dye}00`);
+    fade.addColorStop(0.35, `${dye}cc`);
+    fade.addColorStop(1, dye);
+    g.fillStyle = fade;
+    g.fillRect(cx - wide / 2, top, wide, fell - top);
+    // Its two edges in cotton, so that it shows whatever its colour.
     g.fillStyle = PALE;
+    g.fillRect(cx - wide / 2 - px, top + (fell - top) * 0.35, 2 * px, (fell - top) * 0.65);
+    g.fillRect(cx + wide / 2 - px, top + (fell - top) * 0.35, 2 * px, (fell - top) * 0.65);
     g.fillRect(x, fell - 4 * px, w, 3 * px);
-    g.fillStyle = who ? DYE.P : together ? DYE.S : DYE[open[0]];
-    g.fillRect(cx - w * 0.05, fell - 12 * px, w * 0.1, 11 * px);
-    g.strokeStyle = PALE;
-    g.lineWidth = px;
-    g.strokeRect(cx - w * 0.05, fell - 12 * px, w * 0.1, 11 * px);
   });
 }
 

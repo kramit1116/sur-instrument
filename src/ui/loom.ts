@@ -14,6 +14,20 @@ const FIRST: Record<string, string> = { S: '#8e2f25', R: '#a86a10', G: '#b8860f'
 /** Where a note lies across the cloth, 0 to 1: low on the left, high on the right. */
 export const across = (note: string) => (Math.log2(ratio(note)) - Math.log2(0.75)) / (Math.log2(2.5) - Math.log2(0.75));
 
+/** A dye seen by its own light on the dark: the same colour, lifted towards cotton. */
+export const bright = (dye: string) =>
+  `#${[1, 3, 5].map((i, c) => Math.round(parseInt(dye.slice(i, i + 2), 16) * 0.72 + [241, 230, 210][c] * 0.28).toString(16).padStart(2, '0')).join('')}`;
+
+/** The one thread that follows the person, before anything is woven. */
+export function drawThread(g: CanvasRenderingContext2D, W: number, y: number, px: number) {
+  g.fillStyle = PALE;
+  g.fillRect(0, y - 5 * px, W, 10 * px);
+  g.fillStyle = DYE.S;
+  g.fillRect(0, y - 4 * px, W, 8 * px);
+  g.fillStyle = bright(DYE.S);
+  for (let x = 0; x < W; x += 12 * px) g.fillRect(x, y - 4 * px, 5 * px, 8 * px);
+}
+
 export interface Frame {
   /** Left edge and width of the cloth, in pixels. */
   x: number; w: number;
@@ -109,21 +123,26 @@ export function drawWarp(g: CanvasRenderingContext2D, W: number, bottom: number,
   });
 }
 
-/** A kept piece as a picture: the whole cloth, with a border woven round it and its name below. */
-export function clothPicture(figures: Figure[], length: number, two: boolean, title: string, font: string): HTMLCanvasElement {
+/** Where things lie on a kept cloth's picture, so that a light can be laid on it. */
+export function clothLayout(length: number) {
   const W = 1200, speed = Math.min(110, Math.max(24, 1500 / Math.max(1, length + 0.6)));
   const H = Math.round(Math.max(700, (length + 0.6) * speed + 260));
+  const x = 90, w = W - 180, top = 90, bottom = H - 170;
+  return { W, H, x, w, top, bottom, speed, full: Math.max(length + 0.3, (bottom - top) / speed) };
+}
+
+/** A kept piece as a picture: the whole cloth, with a border woven round it and its name below. */
+export function clothPicture(figures: Figure[], length: number, two: boolean, title: string, font: string): HTMLCanvasElement {
+  const { W, H, x, w, top, bottom, speed, full } = clothLayout(length);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d')!;
   g.fillStyle = ROOM;
   g.fillRect(0, 0, W, H);
-  const x = 90, w = W - 180, top = 90, bottom = H - 170;
   g.fillStyle = COTTON;
   g.fillRect(x, top - 20, w, bottom - top + 40);
-  drawCloth(g, { x, w, top, bottom, speed, thread: 5 }, figures, Math.max(length + 0.3, (bottom - top) / speed), two);
-  const full = Math.max(length + 0.3, (bottom - top) / speed);
+  drawCloth(g, { x, w, top, bottom, speed, thread: 5 }, figures, full, two);
   drawBorder(g, { x, w, top, bottom, speed, thread: 4 }, full);
   // Loose warp threads at both ends.
   g.fillStyle = '#cdbb9b88';
@@ -131,6 +150,6 @@ export function clothPicture(figures: Figure[], length: number, two: boolean, ti
   g.fillStyle = PALE;
   g.textAlign = 'center';
   g.font = `600 64px ${font}`;
-  g.fillText(title, W / 2, H - 44);
+  g.fillText(title, W / 2, H - 44, W - 80);
   return c;
 }

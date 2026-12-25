@@ -2,15 +2,16 @@
 // letters, accessibility, how long from key to note, and that nothing is asked from anywhere else.
 //   npm run build && node tools/check.mjs        (needs the preinstalled Playwright)
 import { createRequire } from 'node:module';
-import { execSync, spawn } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+import { preview } from './preview.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(`${execSync('npm root -g').toString().trim()}/playwright`)); }
 const PORT = 4329, URL = `http://localhost:${PORT}/`;
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
-await new Promise((ok, no) => { server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && ok()); server.on('exit', () => no(new Error('no preview server'))); });
+const server = await preview(PORT);
 mkdirSync('shots', { recursive: true });
 const problems = [], out = {};
 const expect = (ok, what) => { if (!ok) problems.push(what); };
@@ -37,6 +38,7 @@ async function accessible(page, where) {
   for (const f of found) problems.push(`axe on ${where}: ${f}`);
 }
 
+const more = (page) => page.getByRole('button', { name: /^(और|More)$/ }).click();
 const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept') ?? '[]')[0]);
 
 // One switch only, from the first sight to a kept cloth and back.
@@ -121,6 +123,7 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
 {
   const { context, page } = await open(820, 900, { lang: 'en' });
   await page.getByRole('button', { name: 'Without the camera' }).click();
+  await more(page);
   await page.getByRole('button', { name: 'Together' }).click();
   await page.getByRole('button', { name: 'Play by key or touch' }).click();
   const hit = async (key) => { await page.keyboard.down(key); await page.waitForTimeout(350); await page.keyboard.up(key); await page.waitForTimeout(350); };
@@ -131,6 +134,37 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
   const events = (await note(page)).events;
   out.twoByHand = [0, 1].map((who) => events.filter((e) => e.who === who && e.kind === 'lift').length);
   expect(out.twoByHand.join() === '4,4', `two by hand: ${out.twoByHand} notes for 4 and 4`);
+  await context.close();
+}
+
+// A second hand that comes and stays is asked in; a quick one is not. A cloth can be given a name, and keeps it.
+{
+  const { context, page } = await open(390, 844, { lang: 'en' });
+  await page.getByRole('button', { name: 'Without the camera' }).click();
+  const ask = page.getByRole('button', { name: 'Play together?' });
+  await page.keyboard.down('a'); await page.keyboard.down('Enter'); await page.waitForTimeout(500); await page.keyboard.up('Enter'); await page.waitForTimeout(1200);
+  expect((await ask.count()) === 0, 'a passing second key was asked to join');
+  await page.keyboard.down('Enter'); await page.waitForTimeout(1600);
+  await page.screenshot({ path: 'shots/ask-together.png' });
+  expect((await ask.count()) === 1, 'a second key that stayed was not asked to join');
+  await accessible(page, 'asked to join');
+  await ask.click();
+  await page.keyboard.up('a'); await page.keyboard.up('Enter');
+  for (const key of ['a', 'Enter']) { await page.keyboard.down(key); await page.waitForTimeout(350); await page.keyboard.up(key); await page.waitForTimeout(350); }
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const events = (await note(page)).events;
+  expect(events.some((e) => e.who === 1), 'the one who was asked in has no notes of their own');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Meena, the first time');
+  await page.getByRole('textbox').blur();
+  // Taken off, played on and finished again: it is the same cloth under the same name.
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await page.keyboard.down('a'); await page.waitForTimeout(350); await page.keyboard.up('a');
+  await page.getByRole('button', { name: 'Finished' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Kept cloths' }).click();
+  await accessible(page, 'kept');
+  out.named = { name: (await note(page)).name, onTheList: await page.getByRole('button', { name: /^Meena, the first time/ }).count() };
+  expect(out.named.name === 'Meena, the first time' && out.named.onTheList === 1, `the name was not kept: ${JSON.stringify(out.named)}`);
   await context.close();
 }
 
@@ -153,6 +187,7 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
   expect(m.waits.length >= 19, `only ${m.waits.length} of 20 presses opened a note`);
   out.keyToNote = { presses: m.waits.length, msInThePage: +m.waits[m.waits.length >> 1].toFixed(1), worstMsInThePage: +m.waits[m.waits.length - 1].toFixed(1), msBaseLatency: +(1000 * m.base).toFixed(1), msOutputLatencyHeadless: +(1000 * (m.output ?? 0)).toFixed(1), note: 'headless Chromium; a phone and its loudspeaker add more, which only a person can measure' };
   await accessible(page, 'playing');
+  await more(page);
   await page.getByRole('button', { name: /Raga/ }).click();
   await accessible(page, 'raga');
   await page.getByRole('button', { name: 'Back' }).click();
@@ -188,8 +223,13 @@ for (const lang of ['hi', 'en']) {
   await fits('play-empty');
   await page.keyboard.down('a'); await page.waitForTimeout(600); await page.keyboard.up('a'); await page.waitForTimeout(300);
   await fits('play');
+  await more(page);
   await page.getByRole('button', { name: /^(राग|Raga)/ }).click();
   await fits('raga');
+  await page.getByRole('button', { name: /^(वापस|Back)$/ }).click();
+  await more(page);
+  await fits('more');
+  await accessible(page, `more ${lang}`);
   await page.getByRole('button', { name: /^(वापस|Back)$/ }).click();
   await page.getByRole('button', { name: /^(पूरा हुआ|Finished)$/ }).click();
   await fits('finished');

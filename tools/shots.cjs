@@ -26,6 +26,8 @@ const [url, dir] = process.argv.slice(2);
       await p.keyboard.up('a');
       await p.waitForTimeout(150 + (s % 300));
     }
+    await p.getByRole('button', { name: /^(और|More)$/ }).click();
+    await p.screenshot({ path: `${dir}/${name}-4-more.png` });
     await p.getByRole('button', { name: /^(राग|Raga)/ }).click();
     await p.waitForTimeout(200);
     await p.screenshot({ path: `${dir}/${name}-4-raga.png` });
