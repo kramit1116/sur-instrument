@@ -1,6 +1,6 @@
 // A made-up head in the small picture, with soft edges so that it can be moved by parts of a point.
 import { describe, expect, it } from 'vitest';
-import { BLOCK, Gate, HIGH, Picture, WIDE, learn, shrink } from '../src/core/learn';
+import { BLOCK, Gate, HIGH, LONGEST, Picture, WIDE, learn, shrink } from '../src/core/learn';
 
 const soft = (d: number) => 1 / (1 + Math.exp(d * 2.5));
 const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -58,5 +58,22 @@ describe('the plain picture, with a head that is never quite still', () => {
     const small = shrink(rgba);
     expect(small[0]).toBeCloseTo(255 / BLOCK ** 2, 1);
     expect(small[1]).toBe(0);
+  });
+});
+
+describe('a last resort', () => {
+  it('lets no note run on for ever, when rest has moved and the movement cannot pass where it went', () => {
+    const gate = new Gate({ channel: 0, sign: 1, rest: 0, noise: 0.02, far: 1, clear: 50 });
+    const lifts: number[] = [];
+    let longest = 0, since = 0;
+    for (let t = 0; t < 100; t += 1 / 30) {
+      // Rest moves to 0.7 after 5 s; the person goes on trying to 1, every 4 s.
+      const v = (t < 5 ? 0 : 0.7) + (t > 6 && t % 4 < 1 ? 0.3 : 0);
+      const m = gate.feed(t, [v]);
+      if (m.began) { lifts.push(t); since = t; }
+      if (m.open) longest = Math.max(longest, t - since);
+    }
+    expect(longest).toBeLessThanOrEqual(LONGEST + 0.1);
+    expect(lifts.filter((t) => t > 40).length).toBeGreaterThan(10);
   });
 });

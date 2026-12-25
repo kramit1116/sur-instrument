@@ -29,6 +29,9 @@ export function learn(still: ArrayLike<number>[], moved: ArrayLike<number>[], fl
 /** An open note whose movement has not stirred for this long is not being held: rest has moved. */
 export const STILL = 9;
 
+/** No note is longer than this, whatever stirs: rest has moved somewhere the person cannot get back from. */
+export const LONGEST = 20;
+
 /** A note has been let go if the movement has come down this much of the way from its height, and stopped there. */
 export const FALLEN = 0.35, LANDED = 0.3;
 
@@ -46,6 +49,9 @@ export class Gate {
   private top = 0;
   private floor = 0;
   private landed = 0;
+  /** How long this note has been open, and the lowest it has come in the last few seconds and in those before. */
+  private age = 0;
+  private lowest = [0, 0];
   /** The size this person showed at first, which tiredness may have shrunk since. */
   private readonly far0: number;
   private readonly l: Learnt;
@@ -88,8 +94,13 @@ export class Gate {
         this.anchor = this.smooth;
         this.quick = this.top = this.floor = v;
         this.landed = 0;
+        this.age = 0;
+        this.lowest = [v, v];
       }
     } else {
+      const turn = Math.floor((this.age + dt) / 4) - Math.floor(this.age / 4);
+      this.age += dt;
+      if (turn) this.lowest = [v, this.lowest[0]];
       this.peak = Math.max(this.peak, v);
       this.low = v < off ? this.low + dt : 0;
       if (this.low > this.wait) {
@@ -111,12 +122,14 @@ export class Gate {
         this.anchor = this.smooth;
         this.stood = 0;
       } else this.stood += dt;
+      this.lowest[0] = Math.min(this.lowest[0], this.quick);
       // Where the movement has landed, or has stood a long while, is rest from now on.
       const fell = this.landed > LANDED;
-      if (this.open && (fell || this.stood > STILL)) {
+      const long = this.age > LONGEST;
+      if (this.open && (fell || long || this.stood > STILL)) {
         this.open = false;
         ended = true;
-        const here = fell ? this.quick : this.smooth;
+        const here = fell ? this.quick : long ? Math.min(...this.lowest) : this.smooth;
         l.rest += l.sign * here;
         this.smooth -= here;
         l.far = this.far0;
