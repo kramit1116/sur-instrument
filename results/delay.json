@@ -1,0 +1,34 @@
+{
+ "what": "tools/delay.mjs: from the drawing changing to the voice being told to open, headless Chromium on a cloud machine. A real camera and loudspeaker add their own delay, which only a person can measure.",
+ "face, processor as it is": {
+  "notes": "20 of 20",
+  "middleMs": 40,
+  "worstMs": 87
+ },
+ "face, processor 4 times slower": {
+  "notes": "20 of 20",
+  "middleMs": 152,
+  "worstMs": 291
+ },
+ "face, processor 6 times slower": {
+  "notes": "20 of 20",
+  "middleMs": 233,
+  "worstMs": 501
+ },
+ "hand, processor as it is": {
+  "notes": "20 of 20",
+  "middleMs": 31,
+  "worstMs": 64
+ },
+ "hand, processor 4 times slower": {
+  "notes": "20 of 20",
+  "middleMs": 79,
+  "worstMs": 160
+ },
+ "hand, processor 6 times slower": {
+  "notes": "20 of 20",
+  "middleMs": 97,
+  "worstMs": 217
+ },
+ "problems": []
+}

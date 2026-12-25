@@ -36,39 +36,6 @@ Then: **open at once, close slowly.** The note opens as soon as the movement lea
 
 **3. What you play is woven.** The drone is the warp: it is there before you come. Your notes are the figures laid in by hand, as in *jamdani*. In the end there is a piece of cloth that shows what you played, and it is yours to keep.
 
-## What the prototype showed
-
-`prototype/` has the line, the learning, the sound and the loom, to try with any key or a finger (`python3 -m http.server` there). No person has played it and nobody has heard it: it was measured, and looked at in pictures.
-
-![The loom, on a phone and a desk, after 26 seconds of made-up playing. The held notes are the tall figures, and where a held note glided on, the figure bends](pictures/the-loom.jpg)
-
-Made-up people, 18 runs each, a camera's 30 pictures a second, 12 other channels moving as well (`prototype/measure.mjs`, `results/prototype-movement.json`):
-
-| | Lifts | Missed / too many | Middle delay, movement to note | The usual way, one fixed line: missed / too many |
-|---|---|---|---|---|
-| easy | 741 | 0 / 0 | 64 ms | 0 / 0 |
-| tiny (an eyebrow, 3.5% of the range) | 741 | 0 / 3 | 99 ms | 0 / 39 |
-| tremor, five a second | 741 | 0 / 0 | 73 ms | 0 / 27 |
-| slow, 1.2 s to lift | 564 | 0 / 0 | 399 ms | 0 / 117 |
-| tires to a third | 741 | 0 / 0 | 73 ms | 291 / 531 |
-| head sinks | 741 | 0 / 0 | 74 ms | 240 / 978 |
-| one switch | 783 | 0 / 0 | 21 ms | 0 / 0 |
-
-- The right one of 13 channels was found in every run. Every one of about 7,300 notes kept the raga's rules, checked by a table written apart from the program, and every long hold ended on a resting note. The checker did its work: it caught a step in Desh (high Re straight to Sa) that the sources I found do not give.
-- Those delays hold the person's own rise and the wait for the next picture. The camera, the model and the loudspeaker come on top.
-- **The eyebrow works with the face model.** `@mediapipe/tasks-vision` gave `browInnerUp` 0.09 to 0.15 at rest and 0.95 lifted, in 23 ms a picture on this machine's processor (`results/prototype-face.json`). **A drawn face is enough for that**, so tests need no photo of anybody.
-
-  ![The drawn face](pictures/drawn-face.jpg)
-
-- **A foot, a finger, a shoulder need no model at all.** Learn what the picture looks like still and what it looks like moved, and measure how far today's picture has gone from the one to the other. A made-up thing moving 2 pixels in a noisy 64 × 48 picture gave 0.00 still, 0.67 half way, 1.11 moved, and the same with 30% less light.
-- The voice was within 9 cents of its note in all 19 that stood long enough to measure; the loudest peak was 0.35 of full.
-
-**What it did not show, and what is weak:**
-- **The line is still a ladder.** "S R G M P D N S' N D P M G R S" breaks no rule and is an exercise, not music. This is the most important thing to make better: see Milestone 1.
-- Whether the voice is beautiful. A spectrum cannot say. It goes first in `for-people.md`.
-- Jerks nobody meant. They will sound a note. Because every note belongs, that is a surprise and not a mistake; do not try to be clever about it.
-- Held figures are blocks with a small roof. They should swell and taper like a *buti*.
-
 ## The ragas
 
 Eight, one for each part of the day. **The app opens with the raga of this hour**, and says so in one line. Others can be chosen, with no scolding about the time.
@@ -93,7 +60,7 @@ Small letters are komal; m is the plain Ma, M the sharp one.
 
 ## Sound
 
-All of it is made in code (`prototype/sound.js` is a start, and may be thrown away).
+All of it is made in code.
 
 - **Tanpura**: four strings, low Pa (or Ma), Sa, Sa, low Sa, made once at the start and played again and again. Its shimmer (*jivari*) is the overtones blooming one after another; there is a [real string model](https://pureadmin.qub.ac.uk/ws/files/94023894/25_DAFx_16_paper_08_PN.pdf) if ours is not good enough. Tiny differences each time, so that the round never sounds like a loop.
 - **One voice**, between a reed and somebody humming. It never starts and stops, it opens and closes: 60 ms or more to open, so no attack can startle. Notes that follow closely are joined by a slide. After 0.7 s a slight sway; in Bhairav a slow one on r and d.
@@ -174,8 +141,20 @@ Every screen works with one switch: scanning is on when the first key pressed is
 3. **The key plays, the loom weaves.** First screen, playing, finished, kept, no picture, two languages.
    *Check:* the moment by key alone; pictures at 390, 820, 1440 and 360 × 640 at 200% text; one switch goes through every screen; the time from key to note.
 4. **It learns you.** Camera, face model, the way without a model, breath.
-   *Check:* the made-up people of the table above, now through the real program with a drawn face and drawn hands as the camera (`canvas.captureStream`, `prototype/face/`), with no worse numbers than above; a wrong light, a lost face, nobody in view, permission refused; breath with the drone playing.
+   *Check:* the made-up people of the table above, now through the real program with a drawn face and drawn hands as the camera (`canvas.captureStream`, `tools/drawn-face.js`), with no worse numbers than above; a wrong light, a lost face, nobody in view, permission refused; breath with the drone playing.
 5. **Together.** Two people, two dyes, two voices. *Check:* two drawn faces, and a face with a key: neither ever plays the other's note.
-6. **Finishing.** Offline, installing, about the ragas, for the one who helps, the rest, then "Done means" in RULES.md. Remove `prototype/`.
+6. **Finishing.** Offline, installing, about the ragas, for the one who helps, the rest, then "Done means" in RULES.md.
 
 If time is short, cut in this order: the APK, "reach", breath, hearing it again, the eighth raga and the seventh. Never the ten seconds, the open-at-once rule, the hold that comes home, the second player, or the cloth to keep.
+
+## As built (2026-12-25)
+
+- Reach (the height of a movement choosing the pitch) and the APK are cut.
+- The face model runs on the page's own thread, not in a worker. With the processor slowed 6 times a face's note comes in
+  233 ms (`results/delay.json`), past the 150 aimed for. Nothing yet says so to the player on a slow phone.
+- The camera path does not show an outline of the face, only the words "I can see a face" while learning.
+- While learning, the threads move with what is seen. "Be still" is measured with the drone sounding.
+- The made-up people are in `tests/learn.test.ts`; the drawn face, hand and hiss go through the built program in
+  `tools/camera.mjs`.
+- The face library sends a usage log to its maker. A content security policy in the built page refuses it.
+

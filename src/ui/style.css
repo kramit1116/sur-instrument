@@ -36,3 +36,9 @@ h1, h2, button { overflow-wrap: anywhere; }
 .large { font-size: 1.9rem; line-height: 1.35; }
 #dot { position: fixed; z-index: 2; top: max(.6rem, env(safe-area-inset-top)); left: .6rem; width: 16px; height: 16px; margin: 0; border-radius: 50%; background: #b0392c; border: 2px solid var(--pale); overflow: hidden; text-indent: 40px; white-space: nowrap; }
 #dot[hidden] { display: none; }
+@media (max-width: 500px) { .bar { gap: .5rem; padding-inline: .6rem; } .bar button { min-width: 0; min-height: 3rem; padding: .2em .7em; font-size: 1.15rem; } }
+.sheet ul, .sheet dl { text-align: start; margin: .3em 0; }
+.sheet li { margin: .4em 0; }
+.sheet dt { font-weight: 600; margin-top: .6em; }
+.sheet dd { margin: 0; }
+a { color: var(--pale); overflow-wrap: anywhere; }

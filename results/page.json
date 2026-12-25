@@ -2,10 +2,14 @@
  "oneSwitch": {
   "notes": 4
  },
+ "twoByHand": [
+  4,
+  4
+ ],
  "keyToNote": {
   "presses": 20,
   "msInThePage": 0.6,
-  "worstMsInThePage": 3.4,
+  "worstMsInThePage": 3.6,
   "msBaseLatency": 10,
   "msOutputLatencyHeadless": 32,
   "note": "headless Chromium; a phone and its loudspeaker add more, which only a person can measure"
@@ -13,8 +17,8 @@
  "savedSound": {
   "bytes": 1256876,
   "riff": "RIFF",
-  "peak": 0.33
+  "peak": 0.3
  },
- "savedPicture": 95012,
+ "savedPicture": 96028,
  "problems": []
 }

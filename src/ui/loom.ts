@@ -8,6 +8,9 @@ const COTTON2 = '#dfd0b3';
 export const DYE: Record<string, string> = { S: '#8e2f25', R: '#a86a10', G: '#b8860f', m: '#63682a', M: '#4a6b42', P: '#22416b', D: '#2e607a', n: '#6b3a55', N: '#934522', r: '#8f4f26', g: '#6f6020', d: '#38486e' };
 const SECOND: Record<string, string> = { S: '#22416b', R: '#2e607a', G: '#3b7287', m: '#38486e', M: '#2f5a66', P: '#141f3a', D: '#4a5f8a', n: '#3d3a63', N: '#27506e', r: '#46577d', g: '#365a6c', d: '#1f2f52' };
 
+// With two at the loom each has a family of dyes: madder and its neighbours, and indigo and its.
+const FIRST: Record<string, string> = { S: '#8e2f25', R: '#a86a10', G: '#b8860f', m: '#8a5a1c', M: '#9a5030', P: '#7a2418', D: '#a3432a', n: '#7d3448', N: '#934522', r: '#8f4f26', g: '#7a5a18', d: '#6e2a20' };
+
 /** Where a note lies across the cloth, 0 to 1: low on the left, high on the right. */
 export const across = (note: string) => (Math.log2(ratio(note)) - Math.log2(0.75)) / (Math.log2(2.5) - Math.log2(0.75));
 
@@ -54,7 +57,7 @@ export function drawCloth(g: CanvasRenderingContext2D, f: Frame, figures: Figure
       const u = Math.max(0, Math.min(1, (yEnd - y) / Math.max(span, f.thread * 6)));
       const v = fig.open ? u * 0.5 : u, off = Math.abs(2 * v - 1);
       const half = Math.max(f.thread, Math.round((wide * (1 - 0.86 * off ** 1.7)) / f.thread) * f.thread);
-      const px = left + inner * cx, dye = (two && fig.who === 1 ? SECOND : DYE)[part.note[0]];
+      const px = left + inner * cx, dye = (!two ? DYE : fig.who === 1 ? SECOND : FIRST)[part.note[0]];
       g.fillStyle = dye;
       g.fillRect(px - half, y, 2 * half, f.thread);
       // Inside it a lozenge left in the ground, and inside that an eye of the dye again.

@@ -1,0 +1,11 @@
+{
+  "name": "ताना-बाना · Tana-Bana",
+  "short_name": "ताना-बाना",
+  "description": "An instrument for anybody who can move anything.",
+  "lang": "hi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#241a16",
+  "theme_color": "#241a16",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

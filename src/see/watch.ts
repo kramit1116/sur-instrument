@@ -3,11 +3,15 @@
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 import type { Frame } from '../core/sense';
 
-export interface Moment extends Frame { dark?: boolean; stir: number }
+/** `faces` are those in view from left to right, each with where it is (0 to 1) and how large; `face` is the largest. */
+export interface Seen { x: number; size: number; values: number[] }
+export interface Moment extends Frame { dark?: boolean; stir: number; faces?: Seen[] }
 export interface Watch {
   kind: 'camera' | 'breath';
   /** Fetch and start the face model. False if it could not be: the picture alone is watched then. */
   loadFace(): Promise<boolean>;
+  /** Look for two faces, or for one, which costs less. */
+  pair(on: boolean): Promise<void>;
   start(each: (m: Moment) => void): void;
   stop(): void;
 }
@@ -42,14 +46,17 @@ export async function openCamera(): Promise<Watch> {
     if (face) {
       // The model wants each time to be later than the last.
       at = Math.max(at + 1, performance.now());
-      const found = face.detectForVideo(video, at), shapes = found.faceBlendshapes?.[0]?.categories;
-      const turn = found.facialTransformationMatrixes?.[0]?.data;
-      if (shapes && turn) {
+      const found = face.detectForVideo(video, at);
+      m.faces = (found.faceBlendshapes ?? []).flatMap((one, i) => {
+        const turn = found.facialTransformationMatrixes?.[i]?.data, points = found.faceLandmarks?.[i];
+        if (!turn || !points?.length) return [];
         // Blinks and glances come by themselves, so they are not listened to.
-        const moves = shapes.filter((s) => !/^(_neutral|eyeBlink|eyeLook)/.test(s.categoryName)).map((s) => s.score);
+        const moves = one.categories.filter((s) => !/^(_neutral|eyeBlink|eyeLook)/.test(s.categoryName)).map((s) => s.score);
+        const xs = points.map((p) => p.x), size = Math.max(...xs) - Math.min(...xs);
         // How the head is turned, nodded and tilted, in radians.
-        m.face = [...moves, Math.atan2(turn[8], turn[10]), Math.atan2(turn[9], turn[10]), Math.atan2(turn[1], turn[0])];
-      } else m.face = null;
+        return [{ x: xs.reduce((a, b) => a + b) / xs.length, size, values: [...moves, Math.atan2(turn[8], turn[10]), Math.atan2(turn[9], turn[10]), Math.atan2(turn[1], turn[0])] }];
+      }).sort((a, b) => a.x - b.x);
+      m.face = [...m.faces].sort((a, b) => b.size - a.size)[0]?.values ?? null;
     }
     return m;
   }
@@ -69,6 +76,9 @@ export async function openCamera(): Promise<Watch> {
         console.warn('the face model did not start', e);
         return false;
       }
+    },
+    async pair(on) {
+      await face?.setOptions({ numFaces: on ? 2 : 1 });
     },
     start(each) {
       running = true;
@@ -103,6 +113,7 @@ export async function openBreath(ctx: AudioContext): Promise<Watch> {
   return {
     kind: 'breath',
     loadFace: () => Promise.resolve(false),
+    pair: () => Promise.resolve(),
     start(each) {
       timer = window.setInterval(() => {
         ear.getFloatFrequencyData(bins);

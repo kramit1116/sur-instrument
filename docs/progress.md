@@ -9,6 +9,9 @@
   `node tools/check.mjs` (`results/page.json`).
 - Milestone 4 done: the face model, the picture without a model, breath; `node tools/camera.mjs` gives the built program a
   drawn face, a drawn hand and a hiss (`results/camera.json`). The page's security policy stops the face library's usage log.
-- Next: milestone 5, two together.
-- Known: the face model runs on the page's own thread, not in a worker; not measured on a slow phone.
-- Known: nobody has heard or played it. Resting notes and phrases of seven ragas need a source or a musician.
+- Milestone 5 done: two together (two keys or halves, camera and key, two faces).
+- Milestone 6 done: installable, works offline (`tools/offline.mjs`), pages about the ragas and for the helper, README,
+  measurements, `prototype/` removed. Next: review.
+- Known: the face model runs on the page's thread and is slow on a slow phone (`results/delay.json`); once in
+  `tools/camera.mjs` a face gave one note more than it was moved (10 for 9), after the dark and light scene.
+  Not tried on a device; nobody has heard or played it.

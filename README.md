@@ -1,0 +1,77 @@
+# ताना-बाना · Tana-Bana
+
+**An instrument for anybody who can move anything.** Lift an eyebrow, open your mouth, raise one finger, press one key,
+or blow gently, and a note opens over a tanpura drone, in tune, in the notes of a raga.
+
+![The first sight, playing, and a finished cloth](docs/screenshot.png)
+
+It is for a child with cerebral palsy, a man after a stroke, a grandmother with one good finger, and whoever sits beside
+them. **Nobody has played it yet, and no musician has heard it.** It does not treat anything.
+
+## What it does
+
+- **Learns your movement in ten seconds.** Rest a moment, then do something easy, two or three times. It takes whatever
+  stood out most from your own stillness: a part of the face, a hand or a foot in front of the camera, or your breath.
+  A note opens as soon as you leave your own trembling behind, and closes only when you have truly stopped.
+- **You cannot play a wrong note.** Each lift is the next note of a line made of the raga's own phrases, joined by its way
+  up and down. Hold long, and the note goes to where it can rest.
+- Eight ragas, one for each part of the day. Two people can play together, each with their own movement and voice.
+- What you play is woven, as jamdani figures on a loom. Keep the cloth as a picture and the music as a sound file.
+- With one switch, everything can be reached: the buttons take turns by themselves.
+- Hindi and English. No account, no advertising, nothing sent anywhere. The camera's picture is never shown, saved or
+  sent. After one visit it works with no network, and a phone's "Add to Home Screen" installs it.
+
+## Run it
+
+```sh
+npm ci
+npm run build && npm run preview
+```
+
+Then open http://localhost:4173. Node 22 or newer. A camera or microphone works on `localhost` or over HTTPS only. To put
+it on the web, serve the `dist/` folder from any static host.
+
+## How it works
+
+- `src/core/`: the ragas and their phrases (`ragas.json`, with sources), the line, learning a movement, the cloth. No
+  page, sound or camera in it.
+- `src/sound/`: the tanpura and two voices, made in code; the same live and into a file.
+- `src/see/`: the camera and the microphone. A face is read by
+  [MediaPipe's face model](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker), in the browser. The
+  library that runs it tries to send Google a log of its use; the page's security policy refuses every outside address.
+- A hand or a foot needs no model: the program learns what the picture looks like still and moved.
+
+## Checks
+
+```sh
+npm run check            # lint, types, and the rules: 100,000 notes of every raga, made-up people who tremble and tire
+npm run build
+node tools/check.mjs     # in a browser: one switch, two by hand, large letters, accessibility, the saved files
+node tools/camera.mjs    # a drawn face, a drawn hand and a hiss as camera and microphone
+node tools/delay.mjs     # from a movement to its note, with the processor slowed
+node tools/offline.mjs   # with the network gone
+node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
+```
+
+| Measured, in headless Chromium on a cloud machine | Value | From |
+|---|---|---|
+| A key to its note, inside the page (the sound card adds more) | about 1 ms | `results/page.json` |
+| A face's movement to its note; processor as it is, 4 and 6 times slower | 40, 152, 233 ms | `results/delay.json` |
+| A hand's movement to its note, the same | 31, 79, 97 ms | `results/delay.json` |
+| Held notes off their pitch, at most | 3 cents | `results/sound.json` |
+| First visit, compressed | 353 KB | `results/offline.json` |
+| The camera adds, once, compressed | 7.3 MB (18 MB unpacked) | `results/offline.json` |
+
+## Limits
+
+- Tried only with drawn faces and hands. Not on a real phone, not by a person, not with a real loudspeaker.
+- On a slow phone the face is read more slowly than the design wanted (under 150 ms): see the table. A hand or a key is
+  quicker.
+- Two hands cannot be told apart by the camera: with two, one plays by camera and the other by key or touch, or both by
+  face.
+- A jerk nobody meant sounds a note. Every note belongs, so it is a surprise and not a mistake.
+- Only Yaman's and Bhoopali's resting notes have a source. A raga is far more than its notes, and is learnt from a teacher.
+
+Listen: one minute of each raga, played by a made-up person, is in [`results/listen/`](results/listen/).
+
+Code under the MIT licence. What is borrowed is listed in [CREDITS.md](CREDITS.md).

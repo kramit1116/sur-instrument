@@ -58,6 +58,23 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
   await context.close();
 }
 
+// Two by hand: Space is one person, Enter the other, and so are the two halves of the screen.
+{
+  const { context, page } = await open(820, 900, { lang: 'en' });
+  await page.getByRole('button', { name: 'Without the camera' }).click();
+  await page.getByRole('button', { name: 'Together' }).click();
+  await page.getByRole('button', { name: 'Play by key or touch' }).click();
+  const hit = async (key) => { await page.keyboard.down(key); await page.waitForTimeout(350); await page.keyboard.up(key); await page.waitForTimeout(350); };
+  await hit('a'); await hit('Enter'); await hit('a'); await hit('Enter'); await hit('a');
+  for (const x of [150, 650, 650]) { await page.mouse.move(x, 420); await page.mouse.down(); await page.waitForTimeout(350); await page.mouse.up(); await page.waitForTimeout(350); }
+  await page.screenshot({ path: 'shots/two-by-hand.png' });
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const events = (await note(page)).events;
+  out.twoByHand = [0, 1].map((who) => events.filter((e) => e.who === who && e.kind === 'lift').length);
+  expect(out.twoByHand.join() === '4,4', `two by hand: ${out.twoByHand} notes for 4 and 4`);
+  await context.close();
+}
+
 // Key to note: what the page itself adds, and what the browser says the sound card adds.
 {
   const { context, page } = await open(1280, 800, { lang: 'en' });
@@ -101,6 +118,12 @@ for (const lang of ['hi', 'en']) {
   };
   await fits('first');
   await accessible(page, `first ${lang}`);
+  for (const [name, label] of [['helper', /^(साथ बैठने वाले के लिए|For the one who helps)$/], ['ragas', /^(रागों के बारे में|About the ragas)$/]]) {
+    await page.getByRole('button', { name: label }).click();
+    await fits(name);
+    await accessible(page, `${name} ${lang}`);
+    await page.getByRole('button', { name: /^(वापस|Back)$/ }).click();
+  }
   await page.getByRole('button', { name: /^(बिना कैमरे के|Without the camera)$/ }).click();
   await page.waitForTimeout(300);
   await fits('play-empty');

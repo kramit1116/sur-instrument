@@ -4,7 +4,7 @@ const [url, dir] = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   for (const [name, w, h, lang] of [['phone', 390, 844, 'hi'], ['desk', 1440, 900, 'hi'], ['tab', 820, 1100, 'en']]) {
-    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: name === 'phone' });
+    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: name === 'phone', deviceScaleFactor: 2 });
     await c.addInitScript((l) => localStorage.setItem('tana:lang', l), lang);
     const p = await c.newPage();
     p.on('pageerror', (e) => console.log('ERROR', e.message));

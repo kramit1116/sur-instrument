@@ -2,6 +2,11 @@
 
 Nothing here has been heard or tried by a person yet.
 
+## First: is it beautiful? (5 minutes)
+
+Play two or three of the files in `results/listen/` on a phone speaker and with headphones. Is the voice one you would
+want to make? Does the tanpura sound like a tanpura, or like a machine? Would somebody in the next room stop to listen?
+
 ## For a musician (15 minutes)
 
 Read `results/lines.txt`: eighty notes of each raga as the program plays them.
@@ -14,3 +19,24 @@ Read `results/lines.txt`: eighty notes of each raga as the program plays them.
 
 The phrases are in `src/core/ragas.json`, each raga with the pages they come from. The pages were found by search and
 could not be opened from the build machine.
+
+## With the person it is for (15 minutes)
+
+`npm ci && npm run build && npm run preview`, or the public address once there is one. Stand the phone in front of them,
+press "शुरू कीजिए", and say as little as you can.
+
+- Did the first movement they tried get seen? How long until they made a note on purpose?
+- Did they smile, frown, look for where the sound came from?
+- Did notes come that they did not mean? Did a note ever stay when they had let go?
+- Did the delay between moving and hearing feel like their own doing?
+- After ten minutes: are they tired? Do they want to stop, or not to?
+
+## Hindi to check
+
+Read `src/strings.ts` aloud. Least sure of: "साँस से" (with breath), "नया सीखो" (learn again, addressed to the program),
+"सिर्फ़ आवाज़" (sound only), "करघा" for the screen one plays on.
+
+## On a real phone
+
+Loudness over a small speaker; the delay through it; breath with the drone coming from the same phone (headphones may be
+needed); Android's "Add to Home Screen"; a screen reader on the buttons.

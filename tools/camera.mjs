@@ -26,6 +26,13 @@ function camera({ face, what }) {
   window.act = 0;
   window.light = 1;
   window.present = true;
+  // Two faces: the second sits to the other side of the picture.
+  window.act2 = 0;
+  window.present2 = false;
+  const wide = document.createElement('canvas');
+  wide.width = 640;
+  wide.height = 240;
+  const w = wide.getContext('2d');
   let n = 0;
   setInterval(() => {
     n++;
@@ -43,6 +50,12 @@ function camera({ face, what }) {
     if (window.light < 1) { g.fillStyle = `rgba(0,0,0,${1 - window.light})`; g.fillRect(0, 0, 320, 240); }
     // A camera is never quite still.
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,0,0'},0.25)`; g.fillRect((n * 97 + i * 53) % 320, (n * 31 + i * 71) % 240, 2, 2); }
+    if (what === 'pair') {
+      w.fillStyle = '#8a9aa0';
+      w.fillRect(0, 0, 640, 240);
+      w.drawImage(c, 0, 0);
+      if (window.present2) { draw(window.act2, 0, Math.sin(n / 13)); w.drawImage(c, 320, 0); }
+    }
   }, 33);
   // A microphone made of hiss: louder while the movement is made.
   const breath = () => {
@@ -57,7 +70,7 @@ function camera({ face, what }) {
     setInterval(() => loud.gain.setTargetAtTime(0.002 + 0.2 * window.act, ctx.currentTime, 0.02), 16);
     return out.stream;
   };
-  navigator.mediaDevices.getUserMedia = async (wants) => (wants.audio ? breath() : c.captureStream(30));
+  navigator.mediaDevices.getUserMedia = async (wants) => (wants.audio ? breath() : (what === 'pair' ? wide : c).captureStream(30));
 }
 
 async function open(what, lang = 'en') {
@@ -135,6 +148,63 @@ async function learnAndPlay(what, lang) {
 await learnAndPlay('face', 'en');
 await learnAndPlay('hand', 'en');
 await learnAndPlay('breath', 'en');
+/** Move something `times` times: a face by its `window` name, or a key. */
+async function lift(page, how, times) {
+  for (let i = 0; i < times; i++) {
+    if (how === 'key') await page.keyboard.down('a'); else await page.evaluate((k) => (window[k] = 1), how);
+    await page.waitForTimeout(700);
+    if (how === 'key') await page.keyboard.up('a'); else await page.evaluate((k) => (window[k] = 0), how);
+    await page.waitForTimeout(700);
+  }
+}
+async function lesson(page, act, asks) {
+  expect(await until(page, asks), `never said: ${asks} (${await line(page)})`);
+  expect(await until(page, 'do something', 20_000), `never asked to move (${await line(page)})`);
+  await page.waitForTimeout(500);
+  await lift(page, act, 3);
+  await page.getByRole('button', { name: 'Finished' }).waitFor({ timeout: 15_000 }).catch(async () => problems.push(`nothing learnt: ${await line(page)}`));
+  await page.waitForTimeout(1200);
+}
+const counted = (page) => page.evaluate(() => {
+  const events = JSON.parse(localStorage.getItem('tana:kept'))[0].events;
+  return [0, 1].map((who) => events.filter((e) => e.who === who && e.kind === 'lift').length);
+});
+
+// Two faces: each moves only their own notes.
+{
+  const { context, page } = await open('pair');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await lesson(page, 'act', 'Rest a moment');
+  await lift(page, 'act', 3);
+  await page.evaluate(() => (window.present2 = true));
+  await page.getByRole('button', { name: 'Together' }).click();
+  await page.getByRole('button', { name: 'The other by face too' }).click();
+  await lesson(page, 'act2', 'Now for the second');
+  await lift(page, 'act', 4);
+  await lift(page, 'act2', 5);
+  await page.screenshot({ path: 'shots/two-faces.png' });
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const [first, second] = await counted(page);
+  out.twoFaces = { firstMoved: 7, firstNotes: first, secondMoved: 5, secondNotes: second };
+  expect(first === 7 && second === 5, `two faces: ${first} and ${second} notes for 7 and 5 movements`);
+  await context.close();
+}
+// A face and a key.
+{
+  const { context, page } = await open('face');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await lesson(page, 'act', 'Rest a moment');
+  await page.getByRole('button', { name: 'Together' }).click();
+  await page.getByRole('button', { name: 'Play by key or touch' }).click();
+  await lift(page, 'act', 3);
+  await lift(page, 'key', 4);
+  await page.screenshot({ path: 'shots/face-and-key.png' });
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const [first, second] = await counted(page);
+  out.faceAndKey = { firstMoved: 3, firstNotes: first, secondPressed: 4, secondNotes: second };
+  expect(first === 3 && second === 4, `face and key: ${first} and ${second} notes for 3 and 4`);
+  await context.close();
+}
 // Nobody moves: it blames nobody and offers to look again or a key.
 {
   const { context, page } = await open('hand');
