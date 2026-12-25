@@ -1,0 +1,396 @@
+// The page: the first sight, playing, the cloth taken from the loom, and the cloths kept.
+import '@fontsource/mukta/500.css';
+import '@fontsource/mukta/600.css';
+import './style.css';
+import { lasts, readPiece, trimmed, weave, type Event, type Piece } from '../core/cloth';
+import { Line } from '../core/line';
+import { Player } from '../core/play';
+import { RAGAS, raga, ragaOfHour, type Raga } from '../core/ragas';
+import { playPiece, sing, usesMa } from '../sound/playback';
+import { SA, makeSound, type Sound } from '../sound/sound';
+import { pieceToWav } from '../sound/wav';
+import { STRINGS as S } from '../strings';
+import { across, clothPicture, DYE, drawBorder, drawCloth, drawWarp, ROOM, PALE } from './loom';
+
+type Lang = 'hi' | 'en';
+type Screen = 'first' | 'play' | 'choose' | 'finished' | 'kept';
+type Pitch = keyof typeof SA;
+
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(`tana:${k}`); } catch { return null; } },
+  set(k: string, v: string) { try { localStorage.setItem(`tana:${k}`, v); return true; } catch { return false; } },
+};
+const kept = (): Piece[] => { try { return (JSON.parse(store.get('kept') ?? '[]') as unknown[]).map(readPiece).filter((p): p is Piece => !!p); } catch { return []; } };
+
+let lang: Lang = store.get('lang') === 'en' ? 'en' : 'hi';
+let pitch: Pitch = (store.get('pitch') as Pitch) in SA ? (store.get('pitch') as Pitch) : 'middle';
+let scanMs = Number(store.get('scan')) || 2000;
+let screen: Screen = 'first';
+let current: Raga = ragaOfHour(new Date().getHours());
+let soundOnly = false;
+
+const ui = document.querySelector<HTMLElement>('#ui')!;
+const canvas = document.querySelector<HTMLCanvasElement>('#loom')!;
+const g = canvas.getContext('2d')!;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---- the sounding ----
+
+interface Live { ctx: AudioContext; sound: Sound; timer: number }
+let live: Live | null = null;
+
+function openSound(ragaId: string, sa: number): Live {
+  const ctx = new AudioContext({ latencyHint: 'interactive' });
+  const sound = makeSound(ctx, { sa, ma: usesMa(ragaId) });
+  const drone = () => sound.drone(ctx.currentTime + 1);
+  drone();
+  void ctx.resume();
+  return { ctx, sound, timer: window.setInterval(drone, 200) };
+}
+
+function hush() {
+  if (!live) return;
+  clearInterval(live.timer);
+  void live.ctx.close();
+  live = null;
+}
+
+// ---- a weaving ----
+
+let player: Player | null = null;
+let events: Event[] = [];
+let zero = 0, begunAt = 0, rested = false, lastPress = 0;
+const held = new Set<string>();
+let wasOpen = false;
+
+const now = () => (live ? live.ctx.currentTime - zero : 0);
+
+function newPlayer() {
+  player = new Player(new Line(current), (e) => {
+    const event: Event = { t: +e.t.toFixed(3), who: 0, kind: e.kind, note: e.note, level: 0.7 };
+    events.push(event);
+    sing(live!.sound, current.id, event, live!.ctx.currentTime);
+  });
+}
+
+/** Tell the player how things stand. Called at once on a press, and again with every picture. */
+function feed() {
+  if (!player || !live || screen !== 'play') return;
+  const open = held.size > 0;
+  player.feed(now(), { open, began: open && !wasOpen, ended: !open && wasOpen });
+  wasOpen = open;
+}
+
+function press(source: string) {
+  lastPress = performance.now();
+  stopScan();
+  if (!held.has(source)) { held.add(source); feed(); }
+}
+function release(source: string) {
+  if (held.delete(source)) { lastPress = performance.now(); feed(); }
+}
+function releaseAll() {
+  held.clear();
+  feed();
+}
+
+function begin() {
+  hush();
+  live = openSound(current.id, SA[pitch]);
+  zero = live.ctx.currentTime;
+  events = [];
+  held.clear();
+  wasOpen = false;
+  rested = false;
+  begunAt = lastPress = performance.now();
+  newPlayer();
+  go('play');
+}
+
+/** Another raga or another height in the middle: the cloth goes on, the drone is strung again. */
+function restring() {
+  releaseAll();
+  const at = now();
+  hush();
+  live = openSound(current.id, SA[pitch]);
+  zero = live.ctx.currentTime - at;
+  newPlayer();
+}
+
+// ---- the cloth that is finished ----
+
+let piece: Piece | null = null;
+let keptOk = true;
+
+function finish() {
+  releaseAll();
+  hush();
+  if (!events.length) { piece = null; go('finished'); return; }
+  piece = trimmed({ v: 1, raga: current.id, sa: SA[pitch], made: new Date().toISOString(), events });
+  keptOk = store.set('kept', JSON.stringify([piece, ...kept()].slice(0, 40)));
+  go('finished');
+}
+
+const day = (p: Piece) => new Date(p.made).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+const title = (p: Piece) => `${raga(p.raga)[lang]} · ${day(p)}`;
+
+function pictureOf(p: Piece) {
+  const { figures, length } = weave(p.events);
+  return clothPicture(figures, length, p.events.some((e) => e.who === 1), title(p), 'Mukta, sans-serif');
+}
+
+function download(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+}
+
+const fileName = (p: Piece, ext: string) => `tana-bana-${p.made.slice(0, 16).replace(/[:T]/g, '-')}-${p.raga}.${ext}`;
+
+let hearing: number | null = null;
+function hear(p: Piece, button: HTMLButtonElement) {
+  const stop = () => {
+    if (hearing !== null) clearTimeout(hearing);
+    hearing = null;
+    hush();
+    button.textContent = S.hear[lang];
+  };
+  if (hearing !== null) return stop();
+  live = openSound(p.raga, p.sa);
+  playPiece(live.sound, p, live.ctx.currentTime + 0.2);
+  button.textContent = S.stop[lang];
+  hearing = window.setTimeout(stop, (lasts(p) + 3) * 1000);
+}
+
+// ---- the screens ----
+
+type Child = Node | string | null | false;
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: Child[]): HTMLElementTagNameMap[K] {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.filter((k): k is Node | string => !!k));
+  return el;
+}
+const button = (text: string, onclick: (b: HTMLButtonElement) => void, className = '') => {
+  const b = h('button', { type: 'button', className }, text);
+  b.onclick = () => onclick(b);
+  return b;
+};
+const pressed = (b: HTMLButtonElement, on: boolean) => { b.setAttribute('aria-pressed', String(on)); return b; };
+
+function go(to: Screen) {
+  screen = to;
+  render();
+}
+
+function render() {
+  if (hearing !== null) { clearTimeout(hearing); hearing = null; hush(); }
+  document.documentElement.lang = lang;
+  document.title = `${S.title[lang]} · ${screen === 'first' ? S.lead[lang] : current[lang]}`;
+  document.body.classList.toggle('dark', screen === 'play' && soundOnly);
+  canvas.tabIndex = screen === 'play' ? 0 : -1;
+  canvas.setAttribute('aria-hidden', String(screen !== 'play'));
+  if (screen === 'play') { canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', S.loomLabel[lang]); }
+  ui.replaceChildren(...screens[screen]());
+  ui.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
+  if (screen === 'play') canvas.focus({ preventScroll: true });
+  startScan();
+}
+
+const first = <T extends HTMLElement>(el: T) => { el.dataset.first = ''; return el; };
+
+const screens: Record<Screen, () => Node[]> = {
+  first: () => [
+    h('div', { className: 'top' }, h('h1', {}, S.title[lang]), h('p', {}, S.lead[lang])),
+    h('div', { className: 'spacer' }),
+    first(button(S.start[lang], begin, 'main')),
+    h('div', { className: 'row pad' },
+      kept().length ? button(S.kept[lang], () => go('kept'), 'quiet') : null,
+      button(S.otherLang[lang], () => { lang = lang === 'hi' ? 'en' : 'hi'; store.set('lang', lang); render(); }, 'quiet')),
+    h('div', { className: 'spacer' }),
+  ],
+  play: () => {
+    const bar = h('div', { className: 'bar' },
+      button(S.finish[lang], finish),
+      button(`${S.choose[lang]}: ${current[lang]}`, () => { releaseAll(); go('choose'); }),
+      button(soundOnly ? S.showPicture[lang] : S.picture[lang], () => { soundOnly = !soundOnly; render(); }));
+    const say = h('div', { className: 'top' }, h('p', {}, S.inRaga[lang](current[lang])), h('p', { id: 'how' }, events.length ? '' : S.howTo[lang]));
+    say.setAttribute('aria-live', 'polite');
+    return [say, soundOnly ? h('p', { className: 'word' }, S.picture[lang]) : h('div', { className: 'spacer' }), bar];
+  },
+  choose: () => [
+    h('div', { className: 'sheet' },
+      h('h2', {}, S.choose[lang]),
+      h('div', { className: 'choices' }, ...RAGAS.map((r) => {
+        const b = button('', () => { current = r; restring(); go('play'); });
+        b.append(h('span', {}, r[lang]), h('small', {}, r.when[lang]));
+        if (r === current) first(b);
+        return pressed(b, r === current);
+      })),
+      h('h2', {}, S.pitch[lang]),
+      h('div', { className: 'row' }, ...(['low', 'middle', 'high'] as const).map((p) => pressed(button(S[p][lang], () => { pitch = p; store.set('pitch', p); restring(); render(); }), p === pitch))),
+      // Only somebody who is using one switch needs this.
+      oneSwitch ? h('h2', {}, S.scanSpeed[lang]) : null,
+      oneSwitch ? h('div', { className: 'row' }, ...[1500, 2000, 3500].map((ms) => pressed(button(S.seconds[lang](ms / 1000), () => { scanMs = ms; store.set('scan', String(ms)); render(); }), ms === scanMs))) : null,
+      h('p', { className: 'about' }, S.about[lang]),
+      button(S.back[lang], () => go('play'))),
+  ],
+  finished: () => {
+    const again = button(S.again[lang], begin);
+    const home = button(S.back[lang], () => go('first'));
+    if (!piece) return [h('div', { className: 'sheet' }, h('p', {}, S.nothing[lang]), first(again), home)];
+    const p = piece;
+    const cloth = h('div', { className: 'cloth', tabIndex: 0 }, pictureOf(p));
+    cloth.setAttribute('role', 'img');
+    cloth.setAttribute('aria-label', `${S.yours[lang]}: ${title(p)}`);
+    let sure = false;
+    const remove = button(S.remove[lang], (b) => {
+      if (!sure) { sure = true; b.textContent = S.sure[lang]; return; }
+      store.set('kept', JSON.stringify(kept().filter((k) => k.made !== p.made)));
+      piece = null;
+      go(kept().length ? 'kept' : 'first');
+    });
+    return [h('div', { className: 'sheet' },
+      h('h2', {}, S.yours[lang]),
+      cloth,
+      h('div', { className: 'row' },
+        first(button(S.hear[lang], (b) => hear(p, b))),
+        button(S.savePicture[lang], () => (cloth.firstChild as HTMLCanvasElement).toBlob((b) => b && download(b, fileName(p, 'png')))),
+        button(S.saveSound[lang], async (b) => {
+          b.disabled = true;
+          b.textContent = S.making[lang];
+          try { download(await pieceToWav(p), fileName(p, 'wav')); } finally { b.disabled = false; b.textContent = S.saveSound[lang]; }
+        }),
+        again, remove, home),
+      h('p', { className: 'about', role: 'status' }, keptOk ? S.keptHere[lang] : S.notKept[lang]))];
+  },
+  kept: () => [
+    h('div', { className: 'sheet' },
+      h('h2', {}, S.kept[lang]),
+      h('div', { className: 'choices' }, ...kept().map((p) => button(title(p), () => { piece = p; keptOk = true; go('finished'); }))),
+      first(button(S.back[lang], () => go('first')))),
+  ],
+};
+
+// ---- one switch ----
+// Somebody whose first key is Space or Enter, and who never tabs or points, is taken to have one switch: then the
+// focus walks from button to button by itself, and the switch chooses.
+let oneSwitch = false, otherWays = false, scanning: number | null = null, idle: number | null = null;
+
+function stopScan() {
+  if (scanning !== null) clearInterval(scanning);
+  if (idle !== null) clearTimeout(idle);
+  scanning = idle = null;
+}
+
+function startScan() {
+  stopScan();
+  if (!oneSwitch) return;
+  const walk = () => {
+    const stops = [...(screen === 'play' ? [canvas] : []), ...ui.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+    let i = stops.indexOf(document.activeElement as HTMLElement);
+    scanning = window.setInterval(() => {
+      i = (i + 1) % stops.length;
+      stops[i].focus();
+      stops[i].scrollIntoView({ block: 'nearest' });
+    }, scanMs);
+  };
+  // While playing, the switch is the instrument: the buttons are offered only after a long pause.
+  if (screen === 'play') idle = window.setTimeout(walk, 8000);
+  else walk();
+}
+
+const NOT_PLAYING = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'ContextMenu']);
+
+addEventListener('keydown', (e) => {
+  if (NOT_PLAYING.has(e.key) || /^F\d+$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) {
+    if (e.key === 'Tab') { otherWays = true; oneSwitch = false; stopScan(); }
+    return;
+  }
+  const single = e.key === ' ' || e.key === 'Enter';
+  if (!single) { otherWays = true; oneSwitch = false; }
+  const became = single && !otherWays && !oneSwitch;
+  if (became) oneSwitch = true;
+  const onControl = (e.target as HTMLElement).closest?.('button, a, select, input, .cloth');
+  if (screen !== 'play' || onControl) return;
+  e.preventDefault();
+  if (!e.repeat) press(`key:${e.code}`);
+});
+addEventListener('keyup', (e) => {
+  release(`key:${e.code}`);
+  if (screen === 'play' && oneSwitch && !held.size && document.activeElement === canvas) startScan();
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (screen !== 'play') return;
+  otherWays = true;
+  oneSwitch = false;
+  canvas.setPointerCapture(e.pointerId);
+  press(`pointer:${e.pointerId}`);
+});
+for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(kind, (e) => release(`pointer:${e.pointerId}`));
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+ui.addEventListener('pointerdown', () => { otherWays = true; oneSwitch = false; stopScan(); lastPress = performance.now(); });
+addEventListener('pointermove', () => { if (screen === 'play' && !held.size) lastPress = performance.now() - 2500; });
+addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => {
+  if (!live) return;
+  if (document.hidden) { releaseAll(); void live.ctx.suspend(); } else void live.ctx.resume();
+});
+
+// ---- the picture ----
+
+function frame() {
+  requestAnimationFrame(frame);
+  feed();
+  const px = Math.min(2, devicePixelRatio), W = Math.round(canvas.clientWidth * px), H = Math.round(canvas.clientHeight * px);
+  if (screen === 'play' && live && !rested && performance.now() - begunAt > 600_000) {
+    rested = true;
+    live.sound.droneLevel(0.5);
+    const how = ui.querySelector('#how');
+    if (how) how.textContent = S.rest[lang];
+  }
+  const how = ui.querySelector('#how');
+  if (how && !rested) {
+    const want = !events.length ? S.howTo[lang] : events.length < 6 ? S.holdOn[lang] : '';
+    if (how.textContent !== want) how.textContent = want;
+  }
+  ui.querySelector('.bar')?.classList.toggle('faded', performance.now() - lastPress < 3000 && events.length > 0);
+  if (document.body.classList.contains('dark')) return;
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  g.fillStyle = ROOM;
+  g.fillRect(0, 0, W, H);
+  if (screen !== 'play' && screen !== 'first') return;
+  const t = now(), playing = screen === 'play';
+  // Until the first note there is only warp; after it the cloth runs down to the strip of buttons.
+  const fell = Math.round(H * (playing && events.length ? 0.34 : 1)), bottom = H - Math.round((ui.querySelector<HTMLElement>('.bar')?.offsetHeight ?? 0) * px);
+  const w = Math.min(W, 560 * px), x = Math.round((W - w) / 2);
+  const strings = live ? live.sound.plucked.map((at) => at - zero) : [-9, -9, -9, -9];
+  drawWarp(g, W, fell, px, strings, t, calm.matches);
+  if (!playing || !events.length) return;
+  const { figures, length } = weave(events, t);
+  // With less motion asked for, the cloth moves only when a figure is finished, and then by the whole of it.
+  const shown = calm.matches ? figures.filter((f) => !f.open) : figures;
+  const cloth = { x, w, top: fell, bottom, speed: 70 * px, thread: Math.max(2, Math.round(2 * px)) };
+  const woven = shown.reduce((n, f) => Math.max(n, f.parts[f.parts.length - 1].to), calm.matches ? 0 : length);
+  drawCloth(g, cloth, shown, woven, false);
+  drawBorder(g, cloth, woven);
+  g.fillStyle = '#0000004d';
+  g.fillRect(0, fell - px, W, 2 * px);
+  // The note that is open now, lying on the fell.
+  if (player?.note) {
+    const cx = x + w * 0.08 + w * 0.84 * across(player.note);
+    g.fillStyle = PALE;
+    g.fillRect(x, fell - 4 * px, w, 3 * px);
+    g.fillStyle = DYE[player.note[0]];
+    g.fillRect(cx - w * 0.05, fell - 12 * px, w * 0.1, 11 * px);
+    g.strokeStyle = PALE;
+    g.lineWidth = px;
+    g.strokeRect(cx - w * 0.05, fell - 12 * px, w * 0.1, 11 * px);
+  }
+}
+
+render();
+void document.fonts.ready.then(() => { if (screen === 'finished') render(); });
+requestAnimationFrame(frame);
