@@ -1,0 +1,121 @@
+// The built page in a browser: the first note by one key, one switch through every screen, small screens and large
+// letters, accessibility, how long from key to note, and that nothing is asked from anywhere else.
+//   npm run build && node tools/check.mjs        (needs the preinstalled Playwright)
+import { createRequire } from 'node:module';
+import { execSync, spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(`${execSync('npm root -g').toString().trim()}/playwright`)); }
+const PORT = 4329, URL = `http://localhost:${PORT}/`;
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+await new Promise((ok, no) => { server.stdout.on('data', (d) => d.toString().includes(String(PORT)) && ok()); server.on('exit', () => no(new Error('no preview server'))); });
+mkdirSync('shots', { recursive: true });
+const problems = [], out = {};
+const expect = (ok, what) => { if (!ok) problems.push(what); };
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+
+async function open(width, height, { lang = 'hi', large = false, reduced = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: reduced ? 'reduce' : 'no-preference', acceptDownloads: true });
+  await context.addInitScript((l) => { if (!localStorage.getItem('tana:lang')) localStorage.setItem('tana:lang', l); }, lang);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+  page.on('request', (r) => expect(r.url().startsWith(URL) || /^(blob|data):/.test(r.url()), `went elsewhere: ${r.url()}`));
+  await page.goto(URL);
+  if (large) await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await page.evaluate(() => document.fonts.ready);
+  return { context, page };
+}
+
+async function accessible(page, where) {
+  await page.addScriptTag({ content: axe });
+  const found = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}: ${v.nodes[0].target}`));
+  for (const f of found) problems.push(`axe on ${where}: ${f}`);
+}
+
+const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept') ?? '[]')[0]);
+
+// One switch only, from the first sight to a kept cloth and back.
+{
+  const { context, page } = await open(390, 844);
+  const focused = () => page.evaluate(() => (document.activeElement.id === 'loom' ? 'loom' : document.activeElement.textContent));
+  const until = async (label) => { for (let i = 0; i < 80; i++) { if (label.test(await focused())) return true; await page.waitForTimeout(250); } expect(false, `the switch never reached ${label}`); return false; };
+  await page.keyboard.press('Space');
+  for (let i = 0; i < 4; i++) { await page.keyboard.down('Space'); await page.waitForTimeout(400); await page.keyboard.up('Space'); await page.waitForTimeout(200); }
+  await page.waitForTimeout(8000);
+  if (await until(/पूरा हुआ/)) await page.keyboard.press('Space');
+  await page.waitForTimeout(400);
+  const kept = await note(page);
+  out.oneSwitch = { notes: kept?.events.filter((e) => e.kind === 'lift').length };
+  expect(out.oneSwitch.notes === 4, 'the four presses were not kept as four notes');
+  if (await until(/वापस/)) await page.keyboard.press('Space');
+  if (await until(/रखे हुए/)) await page.keyboard.press('Space');
+  expect((await page.locator('h2').textContent()) === 'रखे हुए कपड़े', 'the switch did not open the kept cloths');
+  await context.close();
+}
+
+// Key to note: what the page itself adds, and what the browser says the sound card adds.
+{
+  const { context, page } = await open(1280, 800, { lang: 'en' });
+  await page.addInitScript(() => {});
+  await page.evaluate(() => {
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor(o) { super(o); window.ctx = this; } };
+    const real = AudioParam.prototype.setTargetAtTime;
+    window.waits = [];
+    AudioParam.prototype.setTargetAtTime = function (v, t, c) { if (window.asked && v > 0.05 && v < 0.3) { window.waits.push(performance.now() - window.asked); window.asked = 0; } return real.call(this, v, t, c); };
+    addEventListener('keydown', (e) => { window.asked = e.timeStamp; }, true);
+  });
+  await page.click('button.main');
+  await page.waitForTimeout(500);
+  for (let i = 0; i < 20; i++) { await page.keyboard.down('a'); await page.waitForTimeout(120); await page.keyboard.up('a'); await page.waitForTimeout(200); }
+  const m = await page.evaluate(() => ({ waits: window.waits.sort((a, b) => a - b), base: window.ctx.baseLatency, output: window.ctx.outputLatency }));
+  expect(m.waits.length >= 19, `only ${m.waits.length} of 20 presses opened a note`);
+  out.keyToNote = { presses: m.waits.length, msInThePage: +m.waits[m.waits.length >> 1].toFixed(1), worstMsInThePage: +m.waits[m.waits.length - 1].toFixed(1), msBaseLatency: +(1000 * m.base).toFixed(1), msOutputLatencyHeadless: +(1000 * (m.output ?? 0)).toFixed(1), note: 'headless Chromium; a phone and its loudspeaker add more, which only a person can measure' };
+  await accessible(page, 'playing');
+  await page.getByRole('button', { name: /Raga/ }).click();
+  await accessible(page, 'raga');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Finished' }).click();
+  await accessible(page, 'finished');
+  const [wav] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.getByRole('button', { name: 'Save the sound' }).click()]);
+  const bytes = readFileSync(await wav.path());
+  let peak = 0; for (let i = 44; i + 1 < bytes.length; i += 2) peak = Math.max(peak, Math.abs(bytes.readInt16LE(i)));
+  out.savedSound = { bytes: bytes.length, riff: bytes.subarray(0, 4).toString(), peak: +(peak / 32767).toFixed(2) };
+  expect(out.savedSound.riff === 'RIFF' && out.savedSound.peak > 0.05, 'the saved sound is empty');
+  const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the picture' }).click()]);
+  out.savedPicture = readFileSync(await png.path()).length;
+  await context.close();
+}
+
+// Small screen, large letters: everything can be reached, nothing runs off the side.
+for (const lang of ['hi', 'en']) {
+  const { context, page } = await open(360, 640, { lang, large: true });
+  const fits = async (where) => {
+    await page.screenshot({ path: `shots/large-${lang}-${where}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} ${where}: wider than the screen at 200%`);
+  };
+  await fits('first');
+  await accessible(page, `first ${lang}`);
+  await page.click('button.main');
+  await page.waitForTimeout(300);
+  await fits('play-empty');
+  await page.keyboard.down('a'); await page.waitForTimeout(600); await page.keyboard.up('a'); await page.waitForTimeout(300);
+  await fits('play');
+  await page.getByRole('button', { name: /^(राग|Raga)/ }).click();
+  await fits('raga');
+  await page.getByRole('button', { name: /^(वापस|Back)$/ }).click();
+  await page.getByRole('button', { name: /^(पूरा हुआ|Finished)$/ }).click();
+  await fits('finished');
+  await context.close();
+}
+
+await browser.close();
+server.kill();
+mkdirSync('results', { recursive: true });
+writeFileSync('results/page.json', JSON.stringify({ ...out, problems }, null, 1) + '\n');
+console.log(JSON.stringify({ ...out, problems }, null, 1));
+process.exit(problems.length ? 1 : 0);

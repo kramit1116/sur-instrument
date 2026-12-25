@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { LEAST, PLAIN, readPiece, trimmed, weave, type Event, type Piece } from '../src/core/cloth';
+
+const e = (t: number, kind: Event['kind'], note = 'S', who = 0): Event => ({ t, who, kind, note, level: 0.7 });
+
+describe('the cloth', () => {
+  it('leaves no hole for a pause', () => {
+    const quick = weave([e(0, 'lift'), e(1, 'end'), e(1.5, 'lift'), e(2, 'end')]);
+    const slow = weave([e(0, 'lift'), e(1, 'end'), e(600, 'lift'), e(600.5, 'end')]);
+    expect(slow.length).toBeCloseTo(quick.length, 5);
+    expect(slow.figures[1].parts[0].from - slow.figures[0].parts[0].to).toBeCloseTo(PLAIN, 5);
+  });
+  it('gives even the shortest lift a figure', () => {
+    const [f] = weave([e(0, 'lift'), e(0.01, 'end')]).figures;
+    expect(f.parts[0].to - f.parts[0].from).toBeCloseTo(LEAST, 5);
+  });
+  it('keeps a glide in the same figure and grows while held', () => {
+    const { figures } = weave([e(0, 'lift', 'R'), e(1.1, 'glide', 'S')], 3);
+    expect(figures.length).toBe(1);
+    expect(figures[0].open).toBe(true);
+    expect(figures[0].parts.map((p) => p.note)).toEqual(['R', 'S']);
+    expect(figures[0].parts[1].to - figures[0].parts[0].from).toBeCloseTo(3, 5);
+  });
+  it('lays two players side by side in the same time', () => {
+    const { figures } = weave([e(0, 'lift', 'S', 0), e(0.5, 'lift', 'P', 1), e(2, 'end', 'S', 0), e(2.5, 'end', 'P', 1)]);
+    expect(figures[1].parts[0].from - figures[0].parts[0].from).toBeCloseTo(0.5, 5);
+  });
+  it('is read back only if it is a piece', () => {
+    const p: Piece = { v: 1, raga: 'yaman', sa: 207.65, made: '2026-12-25T10:00:00Z', events: [e(3, 'lift'), e(4, 'end')] };
+    expect(readPiece(JSON.parse(JSON.stringify(p)))).toBeTruthy();
+    expect(readPiece({ ...p, events: [{ ...p.events[0], note: '<b>' }] })).toBeNull();
+    expect(readPiece({})).toBeNull();
+    expect(trimmed(p).events.map((x) => x.t)).toEqual([0.5, 1.5]);
+  });
+});
