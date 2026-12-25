@@ -29,12 +29,23 @@ export function learn(still: ArrayLike<number>[], moved: ArrayLike<number>[], fl
 /** An open note whose movement has not stirred for this long is not being held: rest has moved. */
 export const STILL = 9;
 
+/** A note has been let go if the movement has come down this much of the way from its height, and stopped there. */
+export const FALLEN = 0.35, LANDED = 0.3;
+
+/** The smallest part of the movement first shown that is still taken to be it, grown tired. */
+export const TIRED = 0.15;
+
 export class Gate {
   open = false;
   /** What is seen, a little smoothed, and where it last stirred from. */
   private smooth = 0;
   private anchor = 0;
   private stood = 0;
+  /** A quicker smoothing, for seeing a letting go: its height, its lowest since, and how long it has stayed there. */
+  private quick = 0;
+  private top = 0;
+  private floor = 0;
+  private landed = 0;
   /** The size this person showed at first, which tiredness may have shrunk since. */
   private readonly far0: number;
   private readonly l: Learnt;
@@ -67,13 +78,16 @@ export class Gate {
         l.rest += l.sign * step;
         this.smooth -= step;
       }
-      // Tired: what they do now has become smaller. Come down to it, never into the noise.
-      if (this.quiet > 4 && this.recent > 3 * l.noise && this.recent < on) l.far = Math.max(l.far * (1 - dt / 2), this.recent);
+      // Tired: what they do now has become smaller. Come down to it, never into the noise, and never to a flicker
+      // that is nothing beside what they showed: that would make the next flicker a note.
+      if (this.quiet > 4 && this.recent > Math.max(3 * l.noise, TIRED * this.far0) && this.recent < on) l.far = Math.max(l.far * (1 - dt / 2), this.recent);
       if (v > on) {
         this.open = began = true;
         this.peak = v;
         this.low = this.quiet = this.recent = this.stood = 0;
         this.anchor = this.smooth;
+        this.quick = this.top = this.floor = v;
+        this.landed = 0;
       }
     } else {
       this.peak = Math.max(this.peak, v);
@@ -83,17 +97,28 @@ export class Gate {
         ended = true;
         l.far = 0.75 * l.far + 0.25 * this.peak;
       }
+      // Let go, but to somewhere that is not the old rest: a head that has sunk, a phone that was nudged, and the
+      // person goes on playing. The fall says it was a letting go, wherever it ends.
+      this.quick += (v - this.quick) * Math.min(1, dt / 0.15);
+      this.top = Math.max(this.top, this.quick);
+      if (this.quick < this.floor - Math.max(2 * l.noise, 0.1 * this.far0)) {
+        this.floor = this.quick;
+        this.landed = 0;
+      } else this.landed = this.top - this.quick > Math.max(on, FALLEN * this.top) ? this.landed + dt : 0;
       // A head that sinks, a phone that is nudged, a lamp: the value goes up and stays, with nobody moving. Looked at
       // by what stirs, not by how high it is, the note closes and this becomes rest.
       if (Math.abs(this.smooth - this.anchor) > Math.max(2 * l.noise, 0.2 * this.far0)) {
         this.anchor = this.smooth;
         this.stood = 0;
       } else this.stood += dt;
-      if (this.open && this.stood > STILL) {
+      // Where the movement has landed, or has stood a long while, is rest from now on.
+      const fell = this.landed > LANDED;
+      if (this.open && (fell || this.stood > STILL)) {
         this.open = false;
         ended = true;
-        l.rest += l.sign * this.smooth;
-        this.smooth = 0;
+        const here = fell ? this.quick : this.smooth;
+        l.rest += l.sign * here;
+        this.smooth -= here;
         l.far = this.far0;
       }
     }

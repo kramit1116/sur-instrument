@@ -145,6 +145,29 @@ describe('when rest moves', () => {
     for (const at of [60, 66]) expect(notes.some(([a, b]) => a >= at - 0.05 && a < at + 0.5 && b < at + 2)).toBe(true);
   });
 
+  // And if the person does what anybody does, and goes on trying.
+  it.each([0.2, 0.4, 0.6].flatMap((by) => [2, 3].map((every) => [by, every] as const)))('rest moves by %f while somebody lifts every %f s', (by, every) => {
+    const lifts = Array.from({ length: 20 }, (_, i) => 3 + i * every);
+    const notes = play(0.02, 1, (t) => (t > 5 ? by : 0) + lifts.reduce((n, at) => n + lift(t, at, 0.8), 0), 5 + 20 * every);
+    for (const [a, b] of notes) expect(b - a).toBeLessThan(5);
+    for (const at of lifts.filter((l) => l > 5 + 3 * every)) expect(notes.filter(([a]) => a >= at - 0.05 && a < at + 0.5)).toHaveLength(1);
+    expect(notes.length).toBeLessThanOrEqual(lifts.length + 1);
+  });
+
+  it('a lift that overshoots, or a hold that trembles slowly, is not chopped', () => {
+    const over = play(0.02, 1, (t) => lift(t, 5, 4) * (t < 5.5 ? 1.3 : 1), 20);
+    const trembling = play(0.02, 1, (t) => lift(t, 5, 6) * (1 + 0.3 * Math.sin(6.283 * 3 * t)), 20);
+    for (const [notes, long] of [[over, 4], [trembling, 6]] as const) {
+      expect(notes).toHaveLength(1);
+      expect(notes[0]![1] - notes[0]![0]).toBeGreaterThan(long - 0.1);
+    }
+  });
+
+  it('a flicker in a long quiet does not become a note, however often it comes', () => {
+    const notes = play(0.012, 0.84, (t) => (t % 7 > 5 && t % 7 < 5.6 ? 0.08 : 0), 60);
+    expect(notes).toHaveLength(0);
+  });
+
   it('a note held six seconds on purpose is held', () => {
     const notes = play(0.02, 1, (t) => lift(t, 5, 6), 20);
     expect(notes).toHaveLength(1);
