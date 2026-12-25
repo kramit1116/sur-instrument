@@ -28,3 +28,8 @@
   itself. D: a deleted cloth is not offered, and hearing a cloth no longer writes it down again. E: "Back" restores both
   players and puts the face model away if unused. `tools/camera.mjs` ran three times in a row with no problem.
   Next: recheck.
+- Recheck 2 (fix round 3), F and G done (2026-12-25). F: two causes. The canvas shrank the camera's picture by picking
+  out points, so edges jumped at a hair of movement; and a sway while learning was learnt as part of the movement. Now
+  every point is averaged and the sway is taken out (`core/learn.ts`); `tools/sway.mjs` holds the reviewer's table plus
+  up-and-down sway, a fingertip and the head itself. Eyebrow and head pass up to 1.5 points of sway; a small fingertip
+  is weak at 1.5 (noted in the README). G: no watched note lasts over 20 s. Next: recheck.

@@ -152,8 +152,14 @@ If time is short, cut in this order: the APK, "reach", breath, hearing it again,
 - Reach (the height of a movement choosing the pitch) and the APK are cut.
 - The face model runs on the page's own thread, not in a worker. With the processor slowed 6 times its note came in
   233 ms, past the 150 aimed for. So under 15 pictures a second while learning, the plain picture is taken if it saw the
-  movement too (50 ms, `results/delay.json`), and the model is stopped. If it did not, the face is used and the page says
+  movement too (35 ms, `results/delay.json`), and the model is stopped. If it did not, the face is used and the page says
   that the note comes late.
+- The plain picture is made small by averaging every camera point, and a small shift of the person (sideways, up, and
+  the light) is seen around the moving part and taken out. Without this a sway of a hundredth of the face's width lost
+  up to half the notes of an eyebrow. When the movement is the whole head this reading loses it, and the picture is
+  then read as it is. `tools/sway.mjs` checks both; more than about 2% of the face's width of sway still loses notes.
+- No note opened by a watched movement lasts longer than 20 s, whatever stirs; the lowest place of its last seconds
+  becomes rest.
 - A movement that has come down more than an opening movement, and by at least 35% of its height, and stays there for
   0.3 s, closes the note, and that place is rest. So a sagging hold of that size ends its note.
 - A movement grown tired is followed down to 15% of what was first shown, not further.

@@ -27,6 +27,8 @@ press "शुरू कीजिए", and say as little as you can.
 
 - Did the first movement they tried get seen? How long until they made a note on purpose?
 - Did they smile, frown, look for where the sound came from?
+- On an older phone (the face is then watched as a plain picture): does an eyebrow play every time while they sit as
+  they usually sit? In a room with a fan, a window or people behind them, too?
 - Did notes come that they did not mean? Did a note ever stay when they had let go?
 - With one switch: can they hold it for five seconds to ask for the buttons, or must somebody else touch them?
 - Did the delay between moving and hearing feel like their own doing?

@@ -41,7 +41,8 @@ it on the web, serve the `dist/` folder from any static host.
 - `src/see/`: the camera and the microphone. A face is read by
   [MediaPipe's face model](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker), in the browser. The
   library that runs it tries to send Google a log of its use; the page's security policy refuses every outside address.
-- A hand or a foot needs no model: the program learns what the picture looks like still and moved.
+- A hand or a foot needs no model: the program learns what the picture looks like still and moved. Nobody sits quite
+  still, so it also learns how to take a small sway of the head or body out of the picture first (`src/core/learn.ts`).
 
 ## Checks
 
@@ -51,6 +52,7 @@ npm run build
 node tools/check.mjs     # in a browser: one switch, two by hand, large letters, accessibility, the saved files
 node tools/camera.mjs    # a drawn face, a drawn hand and a hiss as camera and microphone
 node tools/delay.mjs     # from a movement to its note, with the processor slowed
+node tools/sway.mjs      # the plain picture while the drawn head sways
 node tools/offline.mjs   # with the network gone
 node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
 ```
@@ -58,8 +60,8 @@ node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
 | Measured, in headless Chromium on a cloud machine | Value | From |
 |---|---|---|
 | A key to its note, inside the page (the sound card adds more) | about 1 ms | `results/page.json` |
-| A face's movement to its note; processor as it is, 4 and 6 times slower | 44, 37, 50 ms | `results/delay.json` |
-| A hand's movement to its note, the same | 31, 26, 53 ms | `results/delay.json` |
+| A face's movement to its note; processor as it is, 4 and 6 times slower | 33, 27, 35 ms | `results/delay.json` |
+| A hand's movement to its note, the same | 24, 28, 29 ms | `results/delay.json` |
 | Held notes off their pitch, at most | 3 cents | `results/sound.json` |
 | First visit, compressed | 353 KB | `results/offline.json` |
 | The camera adds, once, compressed | 7.3 MB (18 MB unpacked) | `results/offline.json` |
@@ -70,6 +72,10 @@ node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
 - On a slow phone the face model is too slow (233 ms at 6 times slower, when it was used). The program then watches the
   plain picture instead, which the table above shows. A small movement, an eyebrow, may not show in the plain picture:
   the face is used then, the note comes late, and the page says so.
+- The plain picture, with a drawn head 120 points wide in a picture 320 wide (`results/sway.json`): an eyebrow is
+  heard at least 11 times of 12 while the head sways by up to 1.5 points; at 3 points and slowly, many lifts are lost.
+  A small fingertip beside the head is heard up to a sway of 0.75, mostly, and often not at 1.5.
+- No note from a watched movement lasts longer than 20 seconds. Keys and fingers hold as long as they are held.
 - Two hands cannot be told apart by the camera: with two, one plays by camera and the other by key or touch, or both by
   face.
 - A jerk nobody meant sounds a note. Every note belongs, so it is a surprise and not a mistake.
