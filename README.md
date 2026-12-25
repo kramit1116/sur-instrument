@@ -65,16 +65,16 @@ node tools/sound.mjs     # renders each raga and measures it (needs ffmpeg)
 | Measured, in headless Chromium on a cloud machine | Value | From |
 |---|---|---|
 | A key to its note, inside the page (the sound card adds more) | about 1 ms | `results/page.json` |
-| A face's movement to its note; processor as it is, 4 and 6 times slower | 33, 27, 35 ms | `results/delay.json` |
-| A hand's movement to its note, the same | 24, 28, 29 ms | `results/delay.json` |
+| A face's movement to its note; processor as it is, 4 and 6 times slower | 37, 26, 43 ms | `results/delay.json` |
+| A hand's movement to its note, the same | 24, 26, 37 ms | `results/delay.json` |
 | Held notes off their pitch, at most | 3 cents | `results/sound.json` |
-| First visit, compressed | 353 KB | `results/offline.json` |
+| First visit, compressed | 358 KB | `results/offline.json` |
 | The camera adds, once, compressed | 7.3 MB (18 MB unpacked) | `results/offline.json` |
 
 ## Limits
 
 - Tried only with drawn faces and hands. Not on a real phone, not by a person, not with a real loudspeaker.
-- On a slow phone the face model is too slow (233 ms at 6 times slower, when it was used). The program then watches the
+- On a slow phone the face model is too slow (about a quarter of a second at 6 times slower, when it was still used there). The program then watches the
   plain picture instead, which the table above shows. A small movement, an eyebrow, may not show in the plain picture:
   the face is used then, the note comes late, and the page says so.
 - The plain picture, with a drawn head 120 points wide in a picture 320 wide (`results/sway.json`): an eyebrow is
