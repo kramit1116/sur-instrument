@@ -21,3 +21,10 @@
   taken back; breath is opened again after a new raga or height; a slow phone takes the plain picture or is told; what
   was learnt is said; the model has its own cache. Checked in `tools/check.mjs` and `tools/camera.mjs`.
   Once in several runs of `camera.mjs` a drawn face still gives one note more than it moved. Next: recheck.
+- Recheck 1, A to E done (2026-12-25). A: a movement that falls back and stops is a letting go, and where it stops is rest.
+  Found on the way, and very likely the "one note more" above: the tired rule came down to a flicker after a quiet spell
+  (0.84 to 0.18), so the next flicker was a note; it now stops at 15% of what was first shown. B: breath opens again by
+  what was learnt. C: no limit on kept cloths; a lost page with one or two notes is offered with "Keep it", not kept by
+  itself. D: a deleted cloth is not offered, and hearing a cloth no longer writes it down again. E: "Back" restores both
+  players and puts the face model away if unused. `tools/camera.mjs` ran three times in a row with no problem.
+  Next: recheck.

@@ -154,6 +154,9 @@ If time is short, cut in this order: the APK, "reach", breath, hearing it again,
   233 ms, past the 150 aimed for. So under 15 pictures a second while learning, the plain picture is taken if it saw the
   movement too (50 ms, `results/delay.json`), and the model is stopped. If it did not, the face is used and the page says
   that the note comes late.
+- A movement that has come down more than an opening movement, and by at least 35% of its height, and stays there for
+  0.3 s, closes the note, and that place is rest. So a sagging hold of that size ends its note.
+- A movement grown tired is followed down to 15% of what was first shown, not further.
 - An open note whose movement has not stirred for 9 s is closed, and where it stands becomes rest. This stands in for
   "asked again quietly" below, which is not built. A hold longer than that is cut.
 - With one switch the buttons are asked for by a hold of 5 s, or come after 90 s of rest; not after 8 s as first built.
