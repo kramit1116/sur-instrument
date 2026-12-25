@@ -33,3 +33,7 @@
   every point is averaged and the sway is taken out (`core/learn.ts`); `tools/sway.mjs` holds the reviewer's table plus
   up-and-down sway, a fingertip and the head itself. Eyebrow and head pass up to 1.5 points of sway; a small fingertip
   is weak at 1.5 (noted in the README). G: no watched note lasts over 20 s. Next: recheck.
+- Polish (2026-12-25): the Experience list 1-9 done, 10 put to a musician in `for-people.md` (not invented). H: a gate is
+  not fed for half a second after the camera or microphone starts; the extra note of the drawn face was traced to the
+  dark scene (2 runs of 8) and a face now opens nothing in a room gone dark (0 of 8). I: `tools/preview.mjs` says what
+  the server said. Next: final.

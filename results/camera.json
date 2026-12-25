@@ -3,25 +3,25 @@
  "lostFace": "I cannot see you",
  "inTheDark": "It is too dark",
  "face": {
-  "secondsUntilReady": 3.2,
+  "secondsUntilReady": 4.2,
   "movements": 9,
-  "notes": 10,
+  "notes": 9,
   "ends": 9,
-  "glides": 2
+  "glides": 1
  },
  "hand": {
-  "secondsUntilReady": 3.1,
+  "secondsUntilReady": 3.7,
   "movements": 8,
   "notes": 8,
   "ends": 8,
-  "glides": 2
+  "glides": 1
  },
  "breath": {
   "secondsUntilReady": 2.4,
   "movements": 8,
   "notes": 8,
   "ends": 8,
-  "glides": 2
+  "glides": 1
  },
  "twoFaces": {
   "firstMoved": 7,
@@ -43,10 +43,11 @@
    6
   ]
  },
- "saysWhat": "Your eyebrow plays.",
+ "saysWhat": "Your eyebrow plays. Now you.",
+ "leftOpen": 0,
  "backAndOn": {
-  "moved": 8,
-  "notes": 8
+  "moved": 9,
+  "notes": 9
  },
  "faceRestMoved": {
   "moved": 7,

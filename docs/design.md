@@ -149,6 +149,12 @@ If time is short, cut in this order: the APK, "reach", breath, hearing it again,
 
 ## As built (2026-12-25)
 
+- After review: the strip has two buttons, "More" and "Finished"; "Together", the raga, "Sound only" and "Learn again"
+  are on the sheet behind "More". While learning, one madder thread follows the person. The second player is also
+  invited by their first hand that stays for a second. The light on a cloth being heard goes the way the music does,
+  from the foot of the cloth upward, because that is how it was woven.
+- If the room turns much darker than it was when somebody was learnt, their face can close a note but not open one: a
+  face model reading a face it can hardly see gave notes nobody asked for.
 - Reach (the height of a movement choosing the pitch) and the APK are cut.
 - The face model runs on the page's own thread, not in a worker. With the processor slowed 6 times its note came in
   233 ms, past the 150 aimed for. So under 15 pictures a second while learning, the plain picture is taken if it saw the

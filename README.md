@@ -15,8 +15,13 @@ them. **Nobody has played it yet, and no musician has heard it.** It does not tr
   A note opens as soon as you leave your own trembling behind, and closes only when you have truly stopped.
 - **You cannot play a wrong note.** Each lift is the next note of a line made of the raga's own phrases, joined by its way
   up and down. Hold long, and the note goes to where it can rest.
-- Eight ragas, one for each part of the day. Two people can play together, each with their own movement and voice.
-- What you play is woven, as jamdani figures on a loom. Keep the cloth as a picture and the music as a sound file.
+- While it learns, one red thread goes up and down with you: that is how you know you are seen. A note that is open lights
+  its own thread from the top of the screen to the cloth, so that it can be seen across a room.
+- Eight ragas, one for each part of the day. Two people can play together, each with their own movement and voice. A hand
+  that comes and stays while somebody else plays is asked whether it would like to join.
+- What you play is woven, as jamdani figures on a loom. When you finish, the cloth comes off. Give it a name, keep it as a
+  picture and the music as a sound file, and hear it again while a light goes from figure to figure.
+- Two buttons stand under the loom, "More" and "Finished", so that a slip does little harm.
 - With one switch, everything can be reached. While playing, hold it for five seconds and let go, and the buttons take
   turns by themselves; resting never does that unless it lasts a minute and a half.
 - The cloth is written down as it grows: a phone call or a flat battery does not lose it.

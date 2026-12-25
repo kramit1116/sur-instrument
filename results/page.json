@@ -16,19 +16,23 @@
   4,
   4
  ],
+ "named": {
+  "name": "Meena, the first time",
+  "onTheList": 1
+ },
  "keyToNote": {
   "presses": 20,
-  "msInThePage": 0.5,
-  "worstMsInThePage": 2.5,
+  "msInThePage": 0.4,
+  "worstMsInThePage": 1.4,
   "msBaseLatency": 10,
   "msOutputLatencyHeadless": 32,
   "note": "headless Chromium; a phone and its loudspeaker add more, which only a person can measure"
  },
  "savedSound": {
-  "bytes": 1253164,
+  "bytes": 1254188,
   "riff": "RIFF",
-  "peak": 0.3
+  "peak": 0.33
  },
- "savedPicture": 92871,
+ "savedPicture": 92857,
  "problems": []
 }
