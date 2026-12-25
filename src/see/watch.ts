@@ -6,7 +6,8 @@ import type { Frame } from '../core/sense';
 
 /** `faces` are those in view from left to right, each with where it is (0 to 1) and how large; `face` is the largest. */
 export interface Seen { x: number; size: number; values: number[] }
-export interface Moment extends Frame { dark?: boolean; stir: number; faces?: Seen[] }
+/** `blank` is a picture with nothing in it at all, as a camera that has been taken away may give. */
+export interface Moment extends Frame { dark?: boolean; blank?: boolean; stir: number; faces?: Seen[] }
 export interface Watch {
   kind: 'camera' | 'breath';
   /** Fetch and start the face model, once. False if it could not be: the picture alone is watched then. */
@@ -19,7 +20,16 @@ export interface Watch {
   pair(on: boolean): Promise<void>;
   start(each: (m: Moment) => void): void;
   stop(): void;
+  /** The camera or microphone has been taken away, by a call, another program or a plug. */
+  over(): boolean;
+  /** Say when that happens. Not said for our own `stop`. */
+  onOver(then: () => void): void;
 }
+
+const ends = (stream: MediaStream) => ({
+  over: () => stream.getTracks().some((t) => t.readyState === 'ended'),
+  onOver: (then: () => void) => stream.getTracks().forEach((t) => t.addEventListener('ended', then, { once: true })),
+});
 
 const W = WIDE * BLOCK, H = HIGH * BLOCK;
 const wasmAt = () => (import.meta.env.DEV ? '/node_modules/@mediapipe/tasks-vision/wasm' : new URL('mediapipe', document.baseURI).href);
@@ -48,7 +58,7 @@ export async function openCamera(): Promise<Watch> {
       if (before) stir += Math.abs(picture[i] - before[i]);
     }
     before = picture;
-    const m: Moment = { picture, dark: sum / picture.length < 40, stir: Math.min(1, stir / picture.length / 8) };
+    const m: Moment = { picture, dark: sum / picture.length < 40, blank: sum / picture.length < 3, stir: Math.min(1, stir / picture.length / 8) };
     if (face) {
       // The model wants each time to be later than the last.
       at = Math.max(at + 1, performance.now());
@@ -69,6 +79,7 @@ export async function openCamera(): Promise<Watch> {
   }
 
   return {
+    ...ends(stream),
     kind: 'camera',
     names,
     async loadFace() {
@@ -130,6 +141,7 @@ export async function openBreath(ctx: AudioContext): Promise<Watch> {
   // A microphone may click as it opens, and that is nobody's breath.
   let timer = 0, settling = 10;
   return {
+    ...ends(stream),
     kind: 'breath',
     names: [],
     loadFace: () => Promise.resolve(false),

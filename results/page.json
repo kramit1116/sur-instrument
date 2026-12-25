@@ -20,19 +20,41 @@
   "name": "Meena, the first time",
   "onTheList": 1
  },
+ "changedMidway": [
+  {
+   "raga": "bhairav",
+   "sa": 207.65,
+   "notes": 8
+  },
+  {
+   "raga": "malkauns",
+   "sa": 207.65,
+   "notes": 4
+  },
+  {
+   "raga": "malkauns",
+   "sa": 164.81,
+   "notes": 4
+  },
+  {
+   "raga": "malkauns",
+   "sa": 164.81,
+   "notes": 3
+  }
+ ],
  "keyToNote": {
   "presses": 20,
-  "msInThePage": 0.4,
-  "worstMsInThePage": 1.4,
+  "msInThePage": 0.5,
+  "worstMsInThePage": 2.7,
   "msBaseLatency": 10,
   "msOutputLatencyHeadless": 32,
   "note": "headless Chromium; a phone and its loudspeaker add more, which only a person can measure"
  },
  "savedSound": {
-  "bytes": 1254188,
+  "bytes": 1255724,
   "riff": "RIFF",
   "peak": 0.33
  },
- "savedPicture": 92857,
+ "savedPicture": 100159,
  "problems": []
 }

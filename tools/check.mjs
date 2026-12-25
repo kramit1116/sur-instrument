@@ -168,6 +168,45 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
   await context.close();
 }
 
+// Another raga or height in the middle: every kept cloth holds only the notes of the raga it names, at one height.
+{
+  const { context, page } = await open(390, 844, { lang: 'en' });
+  const ragas = JSON.parse(readFileSync('src/core/ragas.json', 'utf8'));
+  const press = async (n) => { for (let i = 0; i < n; i++) { await page.keyboard.down('a'); await page.waitForTimeout(250); await page.keyboard.up('a'); await page.waitForTimeout(150); } };
+  const change = async (name) => {
+    await more(page);
+    await page.getByRole('button', { name: /^Raga/ }).click();
+    await page.locator('.choices button, .sheet .row button').filter({ hasText: name }).first().click();
+    if (await page.getByRole('button', { name: 'Back' }).isVisible()) await page.getByRole('button', { name: 'Back' }).click();
+  };
+  await page.getByRole('button', { name: 'Without the camera' }).click();
+  await change('Bhairav');
+  await press(8);
+  await change('Malkauns');
+  await press(4);
+  await change('Low');
+  await press(3);
+  // The raga that is already there is no change.
+  await change('Malkauns');
+  await press(1);
+  // Two notes are no cloth of their own.
+  await change('Bhairav');
+  await press(2);
+  await change('Malkauns');
+  await press(3);
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const cloths = await page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept')));
+  const foreign = cloths.flatMap((c) => {
+    const r = ragas.find((x) => x.id === c.raga), own = new Set([...r.up, ...r.down].map((n) => n[0]));
+    return c.events.filter((e) => !own.has(e.note[0])).map((e) => `${e.note} in ${c.raga}`);
+  });
+  out.changedMidway = cloths.map((c) => ({ raga: c.raga, sa: c.sa, notes: c.events.filter((e) => e.kind === 'lift').length })).reverse();
+  expect(!foreign.length, `notes from outside the raga: ${foreign}`);
+  expect(out.changedMidway.map((c) => `${c.raga} ${c.notes}`).join() === 'bhairav 8,malkauns 4,malkauns 4,malkauns 3', `changed midway: ${JSON.stringify(out.changedMidway)}`);
+  expect(new Set(out.changedMidway.map((c) => c.sa)).size === 2, 'the cloths do not keep their own height');
+  await context.close();
+}
+
 // Key to note: what the page itself adds, and what the browser says the sound card adds.
 {
   const { context, page } = await open(1280, 800, { lang: 'en' });

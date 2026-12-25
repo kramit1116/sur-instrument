@@ -72,7 +72,14 @@ function camera({ face, what }) {
     setInterval(() => loud.gain.setTargetAtTime(0.002 + 0.2 * window.act, ctx.currentTime, 0.02), 16);
     return out.stream;
   };
-  navigator.mediaDevices.getUserMedia = async (wants) => (wants.audio ? breath() : (what === 'pair' ? wide : c).captureStream(30));
+  // What was given out, so that it can be taken away again, and what was asked of the screen.
+  navigator.mediaDevices.getUserMedia = async (wants) => (window.stream = wants.audio ? breath() : (what === 'pair' ? wide : c).captureStream(30));
+  window.locks = [];
+  navigator.wakeLock?.__proto__ && Object.defineProperty(navigator.wakeLock, 'request', { value: async () => {
+    const lock = { released: false, release: async () => void (lock.released = true) };
+    window.locks.push(lock);
+    return lock;
+  } });
 }
 
 async function open(what, lang = 'en') {
@@ -287,7 +294,7 @@ for (const what of ['face', 'hand']) {
   const { context, page } = await open('hand');
   await page.getByRole('button', { name: 'With breath' }).click();
   await lesson(page, 'act', 'Rest a moment', 'blow gently');
-  await lift(page, 'act', 2);
+  await lift(page, 'act', 3);
   await more(page);
   await page.getByRole('button', { name: /^Raga/ }).click();
   await page.locator('.choices button[aria-pressed="false"]').first().click();
@@ -298,7 +305,7 @@ for (const what of ['face', 'hand']) {
   await page.getByRole('button', { name: 'Low' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
   await page.waitForTimeout(1500);
-  await lift(page, 'act', 2);
+  await lift(page, 'act', 3);
   // A new height and, at once, a new raga, with a microphone that is slow to open.
   await page.evaluate(() => {
     const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -311,9 +318,68 @@ for (const what of ['face', 'hand']) {
   await page.waitForTimeout(3000);
   await lift(page, 'act', 3);
   await page.getByRole('button', { name: 'Finished' }).click();
-  const [first] = await counted(page);
-  out.breathAfterRaga = { moved: 10, notes: first };
-  expect(first === 10, `breath after a new raga: ${first} notes for 10`);
+  // Each new raga or height began a new cloth: count over all of them.
+  const notes = await page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept')).reduce((n, c) => n + c.events.filter((e) => e.kind === 'lift').length, 0));
+  out.breathAfterRaga = { moved: 12, notes };
+  expect(notes === 12, `breath after a new raga: ${notes} notes for 12`);
+  await context.close();
+}
+// The camera or microphone is taken away in the middle of a note: the note closes, this is said, and it is opened again.
+for (const what of ['hand', 'breath']) {
+  const { context, page } = await open('hand');
+  await page.getByRole('button', { name: what === 'breath' ? 'With breath' : 'Begin' }).click();
+  await lesson(page, 'act', 'Rest a moment', what === 'breath' ? 'blow gently' : 'do something');
+  const count = () => page.evaluate(() => { const e = JSON.parse(localStorage.getItem('tana:now') || '{"events":[]}').events; return { lifts: e.filter((x) => x.kind === 'lift').length, ends: e.filter((x) => x.kind === 'end').length }; });
+  const held = () => page.evaluate(() => window.locks.filter((l) => !l.released).length);
+  const awake = await held();
+  expect(awake === 1, `${what}: the screen is not asked to stay on while playing (${awake})`);
+  await lift(page, 'act', 2);
+  // Gone for good: asked for again, it does not open, at first.
+  await page.evaluate(() => (window.act = 1));
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    const give = navigator.mediaDevices.getUserMedia;
+    window.back = () => (navigator.mediaDevices.getUserMedia = give);
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('taken', 'NotReadableError'); };
+    window.stream.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); });
+  });
+  await page.waitForTimeout(500);
+  const closed = await count(), said = await page.locator('#seen').textContent();
+  expect(closed.lifts === 3 && closed.ends === 3, `${what} gone: the note did not close (${JSON.stringify(closed)})`);
+  expect(/stopped/.test(said), `${what} gone: not said (${said})`);
+  await page.evaluate(() => { window.act = 0; window.back(); });
+  // Asked again by itself, with nobody touching anything.
+  await page.waitForTimeout(7000);
+  await lift(page, 'act', 3);
+  const after = await count();
+  expect(after.lifts === 6 && after.ends === 6, `${what}, opened again: ${JSON.stringify(after)} for 6 movements`);
+  out[`${what}TakenAway`] = { said, closed, afterThreeMore: after };
+  await page.getByRole('button', { name: 'Finished' }).click();
+  await page.waitForTimeout(500);
+  const left = await held();
+  expect(left === 0, `${what}: the screen is still held on after finishing`);
+  await page.getByRole('button', { name: 'Hear it again' }).click();
+  await page.waitForTimeout(300);
+  expect((await held()) === 1, `${what}: the screen may go dark while a cloth is heard`);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.waitForTimeout(300);
+  expect((await held()) === 0, `${what}: the screen is held on after the cloth is heard`);
+  await context.close();
+}
+// The pictures stop coming with no word from the camera, or come with nothing in them: an open note closes.
+for (const how of ['frozen', 'black']) {
+  const { context, page } = await open('hand');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await lesson(page, 'act', 'Rest a moment');
+  await lift(page, 'act', 1);
+  await page.evaluate(() => (window.act = 1));
+  await page.waitForTimeout(600);
+  if (how === 'frozen') await page.evaluate(() => (HTMLVideoElement.prototype.requestVideoFrameCallback = () => 0));
+  else await page.evaluate(() => (window.light = 0));
+  await page.waitForTimeout(2500);
+  const open_ = await page.evaluate(() => { const e = JSON.parse(localStorage.getItem('tana:now')).events; return e.filter((x) => x.kind === 'lift').length - e.filter((x) => x.kind === 'end').length; });
+  expect(open_ === 0, `${how} pictures: a note was left sounding`);
+  out[`${how}Pictures`] = { leftSounding: open_ };
   await context.close();
 }
 // Nobody moves: it blames nobody and offers to look again or a key.

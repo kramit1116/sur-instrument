@@ -3,25 +3,25 @@
  "lostFace": "I cannot see you",
  "inTheDark": "It is too dark",
  "face": {
-  "secondsUntilReady": 4.2,
+  "secondsUntilReady": 3.6,
   "movements": 9,
   "notes": 9,
   "ends": 9,
-  "glides": 1
+  "glides": 0
  },
  "hand": {
-  "secondsUntilReady": 3.7,
+  "secondsUntilReady": 3.8,
   "movements": 8,
   "notes": 8,
   "ends": 8,
-  "glides": 1
+  "glides": 0
  },
  "breath": {
-  "secondsUntilReady": 2.4,
+  "secondsUntilReady": 2.7,
   "movements": 8,
   "notes": 8,
   "ends": 8,
-  "glides": 1
+  "glides": 0
  },
  "twoFaces": {
   "firstMoved": 7,
@@ -58,8 +58,36 @@
   "notes": 7
  },
  "breathAfterRaga": {
-  "moved": 10,
-  "notes": 10
+  "moved": 12,
+  "notes": 12
+ },
+ "handTakenAway": {
+  "said": "The camera stopped.",
+  "closed": {
+   "lifts": 3,
+   "ends": 3
+  },
+  "afterThreeMore": {
+   "lifts": 6,
+   "ends": 6
+  }
+ },
+ "breathTakenAway": {
+  "said": "The microphone stopped.",
+  "closed": {
+   "lifts": 3,
+   "ends": 3
+  },
+  "afterThreeMore": {
+   "lifts": 6,
+   "ends": 6
+  }
+ },
+ "frozenPictures": {
+  "leftSounding": 0
+ },
+ "blackPictures": {
+  "leftSounding": 0
  },
  "stillness": "said it did not see a movement",
  "refused": "said, with a key offered",

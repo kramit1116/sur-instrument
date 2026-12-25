@@ -67,6 +67,25 @@ function hush() {
   live = null;
 }
 
+// ---- the screen stays on ----
+// Whoever plays by an eyebrow or a breath never touches the phone, and a phone untouched puts its screen out.
+let wakeLock: WakeLockSentinel | null = null, waking = false;
+const PLAYING = new Set<Screen>(['learn', 'play', 'more', 'choose', 'together']);
+const needsScreen = () => !document.hidden && (PLAYING.has(screen) || hearing !== null);
+
+async function wake() {
+  if (!needsScreen()) {
+    void wakeLock?.release().catch(() => {});
+    wakeLock = null;
+    return;
+  }
+  if (waking || (wakeLock && !wakeLock.released) || !('wakeLock' in navigator)) return;
+  waking = true;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { console.warn(e); /* a low battery may refuse: play on */ }
+  waking = false;
+  if (!needsScreen()) void wake();
+}
+
 // ---- a weaving ----
 
 /** One person at the loom: their line, what they are holding down, and what is watched for them. */
@@ -163,9 +182,41 @@ const SETTLE = 500;
 /** Whether the room was already dark when somebody was learnt: then the dark is what they are read in. */
 let dim = false;
 const watching = (w: Watch) => {
-  watchedSince = performance.now();
+  watchedSince = seenAt = performance.now();
+  lost = null;
+  w.onOver(() => { if (watch === w) takenAway(); });
   w.start(see);
+  if (w.over()) takenAway();
 };
+
+/** When the last picture or breath came, and what was taken away and is being asked for again. */
+let seenAt = 0, lost: Watch['kind'] | null = null, triedAt = 0, opening = 0;
+const UNSEEN = 800, ASK_AGAIN = 5000;
+
+/** Nothing can be seen: no movement is meant by it, so a note that is open by one closes. */
+function unseen() {
+  if (!live) return;
+  // A little ahead, so that the gate takes it for long enough to close at once.
+  for (const p of parts) if (p.sense && p.movement) { p.sense.gate.feed(now() + 0.5, null); p.movement = null; }
+  feed();
+}
+
+/** A phone call, another program that wants the camera, a plug pulled out. */
+function takenAway() {
+  const kind = watch!.kind;
+  unseen();
+  watch!.stop();
+  watch = null;
+  seeing = null;
+  if (screen === 'learn') {
+    lesson++;
+    phase = 'refused';
+    return render();
+  }
+  lost = kind;
+  triedAt = performance.now();
+  void reopen(kind);
+}
 /** Who played, and what was watched for them, before "Learn again": until something new is learnt. */
 type Before = { together: boolean; kind: Watch['kind'] | undefined; senses: Pick<Part, 'sense' | 'side'>[] };
 let previous: Before | null = null;
@@ -188,6 +239,7 @@ function unwatch() {
   watch = null;
   parts.forEach((p) => { p.sense = null; p.movement = null; p.side = null; });
   seeing = null;
+  lost = null;
   stir = 0;
 }
 
@@ -200,6 +252,8 @@ function frameFor(side: 0 | 1 | null, m: Moment): Moment {
 }
 
 function see(m: Moment) {
+  seenAt = performance.now();
+  if (m.blank && screen === 'play') return unseen();
   stir = Math.max(m.stir, stir * 0.85);
   if (m.faces?.length) lastFaceX = m.faces[0].x;
   // "I cannot see you" is said only when it is a face that is being watched.
@@ -258,6 +312,7 @@ const SLOW_FPS = 15;
 /** Open the camera or microphone again for what has already been learnt, without asking anybody to move. */
 async function reopen(kind: Watch['kind']) {
   const mine = ++lesson, here = () => mine === lesson;
+  opening++;
   try {
     const w = kind === 'camera' ? await openCamera() : await openBreath(live!.ctx);
     if (!here()) return w.stop();
@@ -271,6 +326,8 @@ async function reopen(kind: Watch['kind']) {
   } catch (e) {
     // A key or a touch plays all the same.
     console.warn(e);
+  } finally {
+    opening--;
   }
 }
 
@@ -464,13 +521,29 @@ function begin(play = true) {
   if (play) go('play');
 }
 
-/** Another raga or another height in the middle: the cloth goes on, the drone is strung again. */
-function restring() {
+/**
+ * Another raga or another height in the middle. A cloth is heard in one raga at one height, so this begins a new one,
+ * and what was woven is kept, unless it is only a note or two. The same people go on playing.
+ */
+function change(to: { raga?: Raga; pitch?: Pitch }) {
+  if ((to.raga ?? current) === current && (to.pitch ?? pitch) === pitch) return;
   releaseAll();
-  const at = now();
+  if (events.length) {
+    const woven = soFar();
+    if (!slight(woven)) {
+      // No room to keep it: it is shown, to be saved, rather than lost.
+      if (!put(woven)) return finish();
+      store.set('now', '');
+    }
+    events = [];
+    made = new Date().toISOString();
+    named = undefined;
+  }
+  current = to.raga ?? current;
+  if (to.pitch) { pitch = to.pitch; store.set('pitch', pitch); }
   hush();
   live = openSound(current.id, SA[pitch]);
-  zero = live.ctx.currentTime - at;
+  zero = live.ctx.currentTime;
   newPlayers();
   // The microphone was listening on the old sound, which is gone. What was learnt still holds. It may still be
   // opening for the sound before this one: go by what was learnt, and the last opening takes the newest sound.
@@ -603,6 +676,7 @@ function hear(p: Piece, button: HTMLButtonElement) {
     darken();
     hush();
     button.textContent = S.hear[lang];
+    void wake();
   };
   if (hearing !== null) return stop();
   live = openSound(p.raga, p.sa);
@@ -611,6 +685,7 @@ function hear(p: Piece, button: HTMLButtonElement) {
   button.textContent = S.stop[lang];
   hearing = window.setTimeout(stop, (lasts(p) + 3) * 1000);
   light(p, start);
+  void wake();
 }
 
 // ---- the screens ----
@@ -648,6 +723,7 @@ function render() {
   ui.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
   if (screen === 'play') canvas.focus({ preventScroll: true });
   startScan();
+  void wake();
 }
 
 const first = <T extends HTMLElement>(el: T) => { el.dataset.first = ''; return el; };
@@ -710,21 +786,22 @@ const screens: Record<Screen, () => Node[]> = {
       h('p', {}, watched ? S.otherByHand[lang] : S.twoByHand[lang]),
       first(button(S.useKey[lang], () => void join('hand'))),
       // Another face beside a face; or a camera for the second when the first plays by hand.
-      watched?.kind === 'face' ? button(S.secondFace[lang], () => void join('faces')) : null,
-      !watch ? button(S.secondCamera[lang], () => void join('camera')) : null,
+      watched?.kind === 'face' && watch ? button(S.secondFace[lang], () => void join('faces')) : null,
+      !watch && !lost ? button(S.secondCamera[lang], () => void join('camera')) : null,
       button(S.back[lang], () => go('play')))];
   },
   choose: () => [
     h('div', { className: 'sheet' },
       h('h2', {}, S.choose[lang]),
+      events.length ? h('p', { className: 'about' }, S.newCloth[lang]) : null,
       h('div', { className: 'choices' }, ...RAGAS.map((r) => {
-        const b = button('', () => { current = r; restring(); go('play'); });
+        const b = button('', () => { change({ raga: r }); if (screen === 'choose') go('play'); });
         b.append(h('span', {}, r[lang]), h('small', {}, r.when[lang]));
         if (r === current) first(b);
         return pressed(b, r === current);
       })),
       h('h2', {}, S.pitch[lang]),
-      h('div', { className: 'row' }, ...(['low', 'middle', 'high'] as const).map((p) => pressed(button(S[p][lang], () => { pitch = p; store.set('pitch', p); restring(); render(); }), p === pitch))),
+      h('div', { className: 'row' }, ...(['low', 'middle', 'high'] as const).map((p) => pressed(button(S[p][lang], () => { change({ pitch: p }); if (screen === 'choose') render(); }), p === pitch))),
       // Only somebody who is using one switch needs this.
       oneSwitch ? h('h2', {}, S.scanSpeed[lang]) : null,
       oneSwitch ? h('div', { className: 'row' }, ...[1500, 2000, 3500].map((ms) => pressed(button(S.seconds[lang](ms / 1000), () => { scanMs = ms; store.set('scan', String(ms)); render(); }), ms === scanMs))) : null,
@@ -881,6 +958,8 @@ ui.addEventListener('pointerdown', () => { otherWays = true; oneSwitch = false; 
 addEventListener('pointermove', () => { if (screen === 'play' && !holding()) lastPress = performance.now() - 2500; });
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => {
+  void wake();
+  if (!document.hidden && watch?.over()) takenAway();
   if (!live) return;
   if (document.hidden) { parts.forEach((p) => (p.movement = null)); releaseAll(); keepNow(); void live.ctx.suspend(); } else void live.ctx.resume();
 });
@@ -916,6 +995,10 @@ function howNow(): string {
 
 function frame() {
   requestAnimationFrame(frame);
+  // The pictures have stopped coming in the middle of a note: nothing else would ever close it.
+  const clock = performance.now();
+  if (watch && screen === 'play' && clock - seenAt > UNSEEN && parts.some((p) => p.movement?.open)) unseen();
+  if (lost && !watch && !opening && screen === 'play' && clock - triedAt > ASK_AGAIN) { triedAt = clock; void reopen(lost); }
   feed();
   const px = Math.min(2, devicePixelRatio), W = Math.round(canvas.clientWidth * px), H = Math.round(canvas.clientHeight * px);
   if (screen === 'play' && live && !rested && performance.now() - begunAt > 600_000) {
@@ -941,7 +1024,7 @@ function frame() {
   if (watch) dot.textContent = dot.title;
   const seen = ui.querySelector('#seen');
   if (seen) {
-    const word = seeing === 'dark' ? S.dark[lang] : seeing === 'noFace' ? S.noFace[lang] : seeing === 'face' && screen === 'learn' ? S.faceSeen[lang] : '';
+    const word = lost ? (lost === 'camera' ? S.cameraStopped : S.micStopped)[lang] : seeing === 'dark' ? S.dark[lang] : seeing === 'noFace' ? S.noFace[lang] : seeing === 'face' && screen === 'learn' ? S.faceSeen[lang] : '';
     if (seen.textContent !== word) seen.textContent = word;
   }
   stir *= 0.97;
