@@ -8,23 +8,27 @@
   "notes": 7,
   "ends": 7
  },
+ "fortyKept": {
+  "afterAStrayNote": 40,
+  "afterKeepingIt": 41
+ },
  "twoByHand": [
   4,
   4
  ],
  "keyToNote": {
   "presses": 20,
-  "msInThePage": 0.8,
-  "worstMsInThePage": 4.7,
+  "msInThePage": 0.5,
+  "worstMsInThePage": 1.4,
   "msBaseLatency": 10,
   "msOutputLatencyHeadless": 32,
   "note": "headless Chromium; a phone and its loudspeaker add more, which only a person can measure"
  },
  "savedSound": {
-  "bytes": 1259436,
+  "bytes": 1253036,
   "riff": "RIFF",
-  "peak": 0.31
+  "peak": 0.3
  },
- "savedPicture": 95854,
+ "savedPicture": 94442,
  "problems": []
 }

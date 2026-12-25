@@ -3,21 +3,21 @@
  "lostFace": "I cannot see you",
  "inTheDark": "It is too dark",
  "face": {
-  "secondsUntilReady": 3.5,
+  "secondsUntilReady": 4,
   "movements": 9,
-  "notes": 10,
+  "notes": 9,
   "ends": 9,
   "glides": 1
  },
  "hand": {
-  "secondsUntilReady": 3.3,
+  "secondsUntilReady": 4.1,
   "movements": 8,
   "notes": 8,
   "ends": 8,
-  "glides": 1
+  "glides": 2
  },
  "breath": {
-  "secondsUntilReady": 2.6,
+  "secondsUntilReady": 3.3,
   "movements": 8,
   "notes": 8,
   "ends": 8,
@@ -35,14 +35,30 @@
   "secondPressed": 4,
   "secondNotes": 4
  },
+ "twoAfterBack": {
+  "moved": 5,
+  "pressed": 6,
+  "notes": [
+   5,
+   6
+  ]
+ },
  "saysWhat": "Your eyebrow plays.",
  "backAndOn": {
   "moved": 8,
   "notes": 8
  },
- "breathAfterRaga": {
+ "faceRestMoved": {
   "moved": 7,
   "notes": 7
+ },
+ "handRestMoved": {
+  "moved": 7,
+  "notes": 7
+ },
+ "breathAfterRaga": {
+  "moved": 10,
+  "notes": 10
  },
  "stillness": "said it did not see a movement",
  "refused": "said, with a key offered",

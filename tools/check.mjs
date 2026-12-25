@@ -90,6 +90,30 @@ const note = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('tana
   expect(out.reloaded.notes === 7 && out.reloaded.ends === 7, `a reload lost the cloth: ${JSON.stringify(out.reloaded)}`);
   await page.getByRole('button', { name: 'Your last cloth' }).click();
   expect((await page.locator('h2').textContent()) === 'Your cloth', 'the last cloth is not offered');
+  // Deleted is deleted: not offered again, and hearing it first does not write it down anew.
+  await page.getByRole('button', { name: 'Hear it again' }).click();
+  await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Yes, delete it' }).click();
+  expect((await page.getByRole('button', { name: 'Your last cloth' }).count()) === 0, 'a deleted cloth is still offered');
+  await page.reload();
+  expect((await note(page)) === undefined && (await page.getByRole('button', { name: 'Your last cloth' }).count()) === 0, 'a deleted cloth came back');
+  await context.close();
+}
+
+// Forty kept cloths, then one stray note and a reload: nothing is dropped, and the note is offered, not kept.
+{
+  const { context, page } = await open(390, 844, { lang: 'en' });
+  await page.evaluate(() => localStorage.setItem('tana:kept', JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ v: 1, raga: 'yaman', sa: 207.65, made: `2026-01-01T00:00:${String(i).padStart(2, '0')}.000Z`, events: [{ t: 0.5, who: 0, kind: 'lift', note: 'S', level: 0.7 }, { t: 1, who: 0, kind: 'end', note: 'S', level: 0.7 }] })))));
+  const count = () => page.evaluate(() => JSON.parse(localStorage.getItem('tana:kept')).length);
+  await page.getByRole('button', { name: 'Without the camera' }).click();
+  await page.keyboard.down('a'); await page.waitForTimeout(300); await page.keyboard.up('a'); await page.waitForTimeout(200);
+  await page.reload();
+  const left = await count();
+  await page.getByRole('button', { name: 'Your last cloth' }).click();
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  out.fortyKept = { afterAStrayNote: left, afterKeepingIt: await count() };
+  expect(left === 40 && out.fortyKept.afterKeepingIt === 41, `kept cloths: ${JSON.stringify(out.fortyKept)}`);
   await context.close();
 }
 

@@ -204,6 +204,19 @@ const counted = (page) => page.evaluate(() => {
   const [first, second] = await counted(page);
   out.faceAndKey = { firstMoved: 3, firstNotes: first, secondPressed: 4, secondNotes: second };
   expect(first === 3 && second === 4, `face and key: ${first} and ${second} notes for 3 and 4`);
+  // "Learn again" and then "Back": there are still two.
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await page.waitForTimeout(4000);
+  await page.getByRole('button', { name: 'Learn again' }).click();
+  expect(await until(page, 'Rest a moment'), 'learn again does not ask to rest');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.waitForTimeout(800);
+  await lift(page, 'act', 2);
+  await lift(page, 'key', 2);
+  await page.getByRole('button', { name: 'Finished' }).click();
+  const after = await counted(page);
+  out.twoAfterBack = { moved: 5, pressed: 6, notes: after };
+  expect(after.join() === '5,6', `two, after back: ${after} notes for 5 and 6`);
   await context.close();
 }
 // "Learn again" and then "Back": the cloth stays on the loom, and what was learnt before still plays.
@@ -230,7 +243,33 @@ const counted = (page) => page.evaluate(() => {
   expect(first === 8, `back from learning, and on after finishing: ${first} notes for 8 movements`);
   await context.close();
 }
+// Rest is not where it was (a head has sunk), and the person goes on playing: after a try or two, a note each time.
+for (const what of ['face', 'hand']) {
+  const { context, page } = await open(what);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await lesson(page, 'act', 'Rest a moment');
+  await lift(page, 'act', 3);
+  const lifts = () => page.evaluate(() => JSON.parse(localStorage.getItem('tana:now')).events.filter((e) => e.kind === 'lift').length);
+  const move = async (times) => {
+    for (let i = 0; i < times; i++) {
+      await page.evaluate(() => (window.act = 1));
+      await page.waitForTimeout(800);
+      await page.evaluate(() => (window.act = 0.4));
+      await page.waitForTimeout(1000);
+    }
+  };
+  await page.evaluate(() => (window.act = 0.4));
+  await page.waitForTimeout(1000);
+  await move(3);
+  const before = await lifts();
+  await move(7);
+  const notes = (await lifts()) - before;
+  out[`${what}RestMoved`] = { moved: 7, notes };
+  expect(notes === 7, `${what}, rest moved: ${notes} notes for 7 movements`);
+  await context.close();
+}
 // Breath, and then another raga and another height: the breath still plays.
+
 {
   const { context, page } = await open('hand');
   await page.getByRole('button', { name: 'With breath' }).click();
@@ -245,10 +284,20 @@ const counted = (page) => page.evaluate(() => {
   await page.getByRole('button', { name: 'Back' }).click();
   await page.waitForTimeout(1500);
   await lift(page, 'act', 2);
+  // A new height and, at once, a new raga, with a microphone that is slow to open.
+  await page.evaluate(() => {
+    const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (w) => { await new Promise((ok) => setTimeout(ok, 1500)); return ask(w); };
+  });
+  await page.getByRole('button', { name: /^Raga/ }).click();
+  await page.getByRole('button', { name: 'High' }).click();
+  await page.locator('.choices button[aria-pressed="false"]').first().click();
+  await page.waitForTimeout(3000);
+  await lift(page, 'act', 3);
   await page.getByRole('button', { name: 'Finished' }).click();
   const [first] = await counted(page);
-  out.breathAfterRaga = { moved: 7, notes: first };
-  expect(first === 7, `breath after a new raga: ${first} notes for 7`);
+  out.breathAfterRaga = { moved: 10, notes: first };
+  expect(first === 10, `breath after a new raga: ${first} notes for 10`);
   await context.close();
 }
 // Nobody moves: it blames nobody and offers to look again or a key.
