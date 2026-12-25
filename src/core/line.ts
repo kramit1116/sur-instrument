@@ -47,6 +47,9 @@ export function path(graph: Map<Note, Note[]>, from: Note, goal: (n: Note) => bo
 const ARC = [1.3, 1.4, 1.55, 1.55, 1.7, 2.1, 2.4, 2.4, 1.9, 1.7, 1.45, 1.3];
 const top = (p: Note[]) => Math.max(...p.map(ratio));
 
+/** Do two notes sit well together: the same, a third, fourth, fifth or sixth apart, or one of them Sa? */
+export const agrees = (a: Note, b: Note) => a[0] === 'S' || b[0] === 'S' || [0, 3, 4, 5, 7, 8, 9].includes(Math.abs(height(a) - height(b)) % 12);
+
 export class Line {
   note: Note = 'S';
   /** True when the last step began a phrase. */
@@ -68,8 +71,8 @@ export class Line {
 
   get resting() { return resting(this.raga, this.note); }
 
-  /** One lift. */
-  step(): Note {
+  /** One lift. While somebody else holds `other`, the line goes to a note that agrees with it, if one step can. */
+  step(other: Note | null = null): Note {
     if (!this.started) {
       this.started = true;
       this.fresh = true;
@@ -84,6 +87,15 @@ export class Line {
       const aside = (this.graph.get(this.note) ?? []).filter((n) => n !== next.note && !this.tiresome([n]));
       if (aside.length) {
         next = { note: aside[Math.floor(this.random() * aside.length)], fresh: true };
+        this.queue = [];
+      }
+    }
+    if (other && !agrees(next.note, other)) {
+      const good = (this.graph.get(this.note) ?? []).filter((n) => agrees(n, other) && !this.tiresome([n]));
+      // Staying where we are is a step too, if that already agrees.
+      if (agrees(this.note, other) && !this.tiresome([this.note])) good.push(this.note);
+      if (good.length) {
+        next = { note: good[Math.floor(this.random() * good.length)], fresh: true };
         this.queue = [];
       }
     }

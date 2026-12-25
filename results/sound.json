@@ -1,0 +1,80 @@
+{
+ "bhairav": {
+  "peakDbfs": -7.4,
+  "largestStep": 0.121,
+  "largestRiseDbIn100ms": 10.5,
+  "voiceStepWhereNotesChange": 0.048,
+  "voiceStepWithinNotes": 0.051,
+  "notesMeasured": 25,
+  "worstCents": 3
+ },
+ "jaunpuri": {
+  "peakDbfs": -8,
+  "largestStep": 0.13,
+  "largestRiseDbIn100ms": 11.2,
+  "voiceStepWhereNotesChange": 0.04,
+  "voiceStepWithinNotes": 0.04,
+  "notesMeasured": 23,
+  "worstCents": 1
+ },
+ "sarang": {
+  "peakDbfs": -7.5,
+  "largestStep": 0.13,
+  "largestRiseDbIn100ms": 10.6,
+  "voiceStepWhereNotesChange": 0.035,
+  "voiceStepWithinNotes": 0.036,
+  "notesMeasured": 22,
+  "worstCents": 2
+ },
+ "bhimpalasi": {
+  "peakDbfs": -7.2,
+  "largestStep": 0.125,
+  "largestRiseDbIn100ms": 11.5,
+  "voiceStepWhereNotesChange": 0.035,
+  "voiceStepWithinNotes": 0.036,
+  "notesMeasured": 22,
+  "worstCents": 0
+ },
+ "yaman": {
+  "peakDbfs": -6.8,
+  "largestStep": 0.131,
+  "largestRiseDbIn100ms": 10.5,
+  "voiceStepWhereNotesChange": 0.034,
+  "voiceStepWithinNotes": 0.035,
+  "notesMeasured": 24,
+  "worstCents": 2
+ },
+ "bhoopali": {
+  "peakDbfs": -6.8,
+  "largestStep": 0.13,
+  "largestRiseDbIn100ms": 11.1,
+  "voiceStepWhereNotesChange": 0.032,
+  "voiceStepWithinNotes": 0.035,
+  "notesMeasured": 22,
+  "worstCents": 2
+ },
+ "desh": {
+  "peakDbfs": -6.6,
+  "largestStep": 0.118,
+  "largestRiseDbIn100ms": 11,
+  "voiceStepWhereNotesChange": 0.049,
+  "voiceStepWithinNotes": 0.05,
+  "notesMeasured": 24,
+  "worstCents": 2
+ },
+ "malkauns": {
+  "peakDbfs": -6.7,
+  "largestStep": 0.118,
+  "largestRiseDbIn100ms": 10.3,
+  "voiceStepWhereNotesChange": 0.037,
+  "voiceStepWithinNotes": 0.042,
+  "notesMeasured": 21,
+  "worstCents": 0
+ },
+ "twoPlayers": {
+  "peakDbfs": -6.5,
+  "largestStep": 0.134,
+  "largestRiseDbIn100ms": 9.6
+ },
+ "droneRoundDiffersFromNext": 1.42
+}
