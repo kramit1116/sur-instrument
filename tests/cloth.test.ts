@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEAST, PLAIN, among, readPiece, slight, trimmed, weave, type Event, type Piece } from '../src/core/cloth';
+import { LEAST, PLAIN, among, lit, readPiece, slight, trimmed, weave, type Event, type Piece } from '../src/core/cloth';
 
 const e = (t: number, kind: Event['kind'], note = 'S', who = 0): Event => ({ t, who, kind, note, level: 0.7 });
 
@@ -41,5 +41,32 @@ describe('the cloth', () => {
     expect(readPiece({ ...p, events: [{ ...p.events[0], note: '<b>' }] })).toBeNull();
     expect(readPiece({})).toBeNull();
     expect(trimmed(p).events.map((x) => x.t)).toEqual([0.5, 1.5]);
+  });
+});
+
+describe('the light on a cloth being heard', () => {
+  const { figures } = weave([e(0.5, 'lift', 'S'), e(1.5, 'end', 'S'), e(10, 'lift', 'G'), e(11.1, 'glide', 'P'), e(12, 'end', 'P')]);
+  it('lies on the figure that sounds, and climbs it', () => {
+    const [a] = lit(figures, 0.6), [b] = lit(figures, 1.4);
+    expect(a.note).toBe('S');
+    expect(b.u - a.u).toBeCloseTo(0.8, 5);
+    expect(lit(figures, 11.5)[0].note).toBe('P');
+  });
+  it('waits on the last figure through a silence that the cloth has folded away', () => {
+    expect(lit(figures, 0)[0]).toEqual(lit(figures, 0.5)[0]);
+    expect(lit(figures, 6)[0]).toEqual(lit(figures, 1.5)[0]);
+  });
+  it('is on both players when both sound', () => {
+    expect(lit(weave([e(0, 'lift', 'S', 0), e(0.5, 'lift', 'P', 1), e(2, 'end', 'S', 0), e(2, 'end', 'P', 1)]).figures, 1).length).toBe(2);
+  });
+});
+
+describe('a name', () => {
+  const p: Piece = { v: 1, raga: 'yaman', sa: 207.65, made: 'x', events: [e(0, 'lift')] };
+  it('stays with a kept cloth', () => expect(readPiece(JSON.parse(JSON.stringify({ ...p, name: 'मीना' })))?.name).toBe('मीना'));
+  it('that is not one costs the name, not the cloth', () => {
+    const read = readPiece({ ...p, name: 7 });
+    expect(read).not.toBeNull();
+    expect(read?.name).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 // What is watched, once learnt: one channel of the face, or the picture itself, or the breath.
-import { CLEAR, Gate, Picture, learn, type Learnt } from './learn';
+import { CLEAR, Gate, Picture, flat, learn, quantile, type Learnt } from './learn';
 
 /** One moment as the senses give it. `face` is null when no face is in view, and absent without the face model. */
 export interface Frame { face?: ArrayLike<number> | null; picture?: ArrayLike<number>; breath?: number }
@@ -44,4 +44,34 @@ export function understand(still: Frame[], moved: Frame[], slow = false): Sense 
   }
   // The face, when it is clear enough, is not fooled by the light or by somebody walking behind.
   return found.find((s) => s.kind === 'face') ?? found.sort((x, y) => y.learnt.clear - x.learnt.clear)[0] ?? null;
+}
+
+/**
+ * While somebody is still being learnt, nothing is known of their movement, but it can already be shown to them: how
+ * far this moment is from their stillness, 0 to 1, by whichever of the senses has gone furthest.
+ */
+export function glimpse(still: Frame[]): (f: Frame) => number {
+  const sized = (rows: ArrayLike<number>[]) => {
+    const n = rows[0]?.length ?? 0;
+    return Array.from({ length: n }, (_, c) => {
+      const all = rows.map((r) => r[c]);
+      return { rest: quantile(all, 0.5), noise: (quantile(all, 0.95) - quantile(all, 0.05)) / 2 };
+    });
+  };
+  const face = sized(still.flatMap((f) => (f.face ? [f.face] : [])));
+  const breath = sized(still.flatMap((f) => (f.breath === undefined ? [] : [[f.breath]])))[0];
+  const pictures = still.flatMap((f) => (f.picture ? [flat(f.picture)] : []));
+  const mean = pictures[0]?.map((_, i) => pictures.reduce((n, p) => n + p[i], 0) / pictures.length);
+  // How much the places that change most differ from the still picture: a small part moving must show.
+  const change = (p: ArrayLike<number>) => quantile(mean.map((v, i) => Math.abs(p[i] - v)), 0.99);
+  const stirs = mean ? quantile(pictures.map(change), 0.95) : 0;
+  const within = (v: number) => Math.max(0, Math.min(1, v));
+  return (f) => {
+    let most = 0;
+    const now = f.face;
+    if (now) face.forEach((c, i) => (most = Math.max(most, within((Math.abs(now[i] - c.rest) - 2 * Math.max(0.012, c.noise)) / 0.3))));
+    if (f.picture && mean) most = Math.max(most, within((change(flat(f.picture)) - 1.5 * stirs) / 1.2));
+    if (f.breath !== undefined && breath) most = Math.max(most, within((f.breath - breath.rest - 2 * Math.max(0.02, breath.noise)) / 0.3));
+    return most;
+  };
 }

@@ -4,10 +4,13 @@ import type { Note } from './ragas';
 
 /** One thing that happened: a note opened, moved or closed. Times are in seconds from the start of the piece. */
 export interface Event { t: number; who: number; kind: 'lift' | 'glide' | 'level' | 'end'; note: Note; level: number }
-export interface Piece { v: 1; raga: string; sa: number; made: string; events: Event[] }
+/** `name` is what somebody has called it, if they have. */
+export interface Piece { v: 1; raga: string; sa: number; made: string; events: Event[]; name?: string }
+export const NAME_LONG = 40;
 
 /** A figure: what one opening of one player wove, in seconds of cloth. */
-export interface Figure { who: number; level: number; open: boolean; parts: { note: Note; from: number; to: number }[] }
+/** `at` and `until` are when it was heard, in the piece's own time, before the silences were folded away. */
+export interface Figure { who: number; level: number; open: boolean; at: number; until: number; parts: { note: Note; from: number; to: number }[] }
 
 /** A plain stretch between figures, and the least a figure can be. */
 export const PLAIN = 0.3, LEAST = 0.3;
@@ -59,7 +62,7 @@ export function weave(events: Event[], now?: number): { figures: Figure[]; lengt
     const s = folds.find((x) => t <= x.to) ?? folds[folds.length - 1];
     return s.at + Math.max(0, t - s.from);
   };
-  const figures = real.map((f) => ({ ...f, parts: f.parts.map((p) => ({ note: p.note, from: fold(p.from), to: fold(p.to) })) }));
+  const figures = real.map((f) => ({ ...f, at: f.parts[0].from, until: f.parts[f.parts.length - 1].to, parts: f.parts.map((p) => ({ note: p.note, from: fold(p.from), to: fold(p.to) })) }));
   return { figures, length: figures.reduce((n, f) => Math.max(n, f.parts[f.parts.length - 1].to), 0) };
 }
 
@@ -68,7 +71,9 @@ export function readPiece(x: unknown): Piece | null {
   const p = x as Piece;
   if (p?.v !== 1 || typeof p.raga !== 'string' || !Number.isFinite(p.sa) || !Array.isArray(p.events)) return null;
   const ok = p.events.every((e) => Number.isFinite(e.t) && (e.who === 0 || e.who === 1) && ['lift', 'glide', 'level', 'end'].includes(e.kind) && /^[SrRgGmMPdDnN][.']?$/.test(e.note) && Number.isFinite(e.level));
-  return ok ? p : null;
+  if (!ok) return null;
+  if (p.name !== undefined && (typeof p.name !== 'string' || p.name.length > NAME_LONG)) delete p.name;
+  return p;
 }
 
 /** A piece without the silence before its first note. */
@@ -84,3 +89,17 @@ export const slight = (p: Piece) => p.events.filter((e) => e.kind === 'lift').le
 export const among = (kept: Piece[], p: Piece) => [p, ...kept.filter((k) => k.made !== p.made)];
 
 export const lasts = (p: Piece) => (p.events.length ? p.events[p.events.length - 1].t : 0);
+
+/** The light on a cloth while it is heard: where, `u` in woven seconds and on which note, for each voice sounding. */
+export function lit(figures: Figure[], t: number): { u: number; note: Note }[] {
+  const at = (f: Figure, time: number) => {
+    const u = f.parts[0].from + Math.max(0, Math.min(time, f.until) - f.at);
+    return { u, note: (f.parts.find((p) => u < p.to) ?? f.parts[f.parts.length - 1]).note };
+  };
+  const sounding = figures.filter((f) => t >= f.at && t <= f.until);
+  if (sounding.length) return sounding.map((f) => at(f, t));
+  // Between notes the light waits on the last one, and before the first on the first.
+  const past = figures.filter((f) => f.until < t).sort((a, b) => b.until - a.until)[0];
+  const next = past ?? figures.slice().sort((a, b) => a.at - b.at)[0];
+  return next ? [at(next, past ? past.until : next.at)] : [];
+}
