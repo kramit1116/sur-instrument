@@ -8,6 +8,8 @@ or blow gently, and a note opens over a tanpura drone, in tune, in the notes of 
 It is for a child with cerebral palsy, a man after a stroke, a grandmother with one good finger, and whoever sits beside
 them. **Nobody has played it yet, and no musician has heard it.** It does not treat anything.
 
+**Play it: <https://sur-instrument.vercel.app>**
+
 ## What it does
 
 - **Learns your movement in about ten seconds.** Rest a moment, then do something easy, two or three times. It takes whatever

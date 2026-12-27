@@ -135,7 +135,7 @@ Every screen works with one switch: scanning is on when the first key pressed is
 ## Milestones
 
 1. **The line is music.** Ragas as phrases, not ladders: three to six short phrases for each raga, taken from the sources' own (*pakad*), joined by legal steps; a phrase waits on a note, turns, repeats with one note more. Holding and settling as in the prototype. All eight ragas, both tables.
-   *Check:* 100,000 notes in each raga with no broken rule; long holds always rest; no run of more than five steps one way in more than a tenth of the phrases; no phrase of four notes said more than twice running; each raga's own phrase heard within the first 20 lifts; an audio file of a minute of each for the owner.
+   *Check:* 100,000 notes in each raga with no broken rule; long holds always rest; no run of more than five steps one way in more than a tenth of the phrases; no phrase of four notes said more than twice running; each raga's own phrase heard within the first 20 lifts; an audio file of a minute of each, to listen to.
 2. **The sound.** Tanpura, voice, slides, levels, two voices, the no-collision rule.
    *Check:* rendered and measured: every held note within 10 cents, the limits for loudness and rise, no click (largest jump between samples), the drone's round never twice the same.
 3. **The key plays, the loom weaves.** First screen, playing, finished, kept, no picture, two languages.
